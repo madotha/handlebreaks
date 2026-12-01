@@ -65,7 +65,7 @@
 
   /* ─── Header: the window's title bar; page tabs like taskbar buttons ─── */
   & .top { background: var(--titlebar); border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  & .brand { color: #fff; font-family: "Trebuchet MS", Tahoma, sans-serif; font-weight: 700; text-shadow: 1px 1px #0f1089; }
+  & .brand, & .hdr-title, & .hdr-back { color: #fff; font-family: "Trebuchet MS", Tahoma, sans-serif; font-weight: 700; text-shadow: 1px 1px #0f1089; }
   & .top nav.tabs { align-items: center; gap: .2rem; }
   & .top nav.tabs a { height: 2.1rem; margin: 0; border: 0; border-radius: 3px; color: #fff; font-weight: 400; text-shadow: 1px 1px rgba(0, 0, 0, .3); }
   & .top nav.tabs a:hover { color: #fff; background: rgba(255, 255, 255, .16); }

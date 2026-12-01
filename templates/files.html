@@ -8,7 +8,7 @@
 {% block content %}
 {% include "_replace_progress.html" %}
 <div class="page-head">
-  <div class="head-line"><h1>Files</h1>{% call info("Files", "Web-UI#files") %}
+  <div class="head-line"><h1 class="page-title">Files</h1>{% call info("Files", "Web-UI#files") %}
     <ul><li>Tick files to queue them, or a folder to select all {{ 'matching ' if filtered }}files in it. Folders load when opened.</li>
       <li>The round arrow scans a file or folder again. Hover over a button to see what it does.</li>
       <li>A folder's bar shows optimized files (green), other codecs (orange) and files not read yet (gray).</li>

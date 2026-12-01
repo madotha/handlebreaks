@@ -2,6 +2,8 @@
 {% from "_icons.html" import icon %}
 {% from "_info.html" import info, info_button, info_panel %}
 {% block title %}{{ 'Settings' if index else title ~ ' · Settings' }}{% endblock %}
+{% block header_title %}{{ 'Settings' if index else title }}{% endblock %}
+{% if not index %}{% set back_url = url_for('settings_index') %}{% set back_label = 'Settings' %}{% endif %}
 
 {# Form of one share (n = its number, or "new") #}
 {% macro share_form(sh, n) %}
@@ -147,7 +149,7 @@
 {% block content %}
 <div class="settings{{ ' settings-index' if index }}">
   <nav class="side" aria-label="Settings pages">
-    <h1>Settings</h1>
+    <h1 class="page-title">Settings</h1>
     {% for group_name, items in settings_nav %}
       <p class="side-group">{{ group_name }}</p>
       {% for slug, page_title in items %}
@@ -159,8 +161,6 @@
 
   <div class="settings-main">
     <div class="settings-head">
-      <a class="settings-back" href="{{ url_for('settings_index') }}"><span aria-hidden="true">‹</span> Settings</a>
-      <p class="side-group">{{ group }}</p>
       <h2 class="settings-title">{{ title }}</h2>
     </div>
     {% if not config_exists %}<p class="flash info">{{ config_file }} doesn't exist yet. Saving creates it from the template.</p>{% endif %}

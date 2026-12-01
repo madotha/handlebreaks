@@ -20,9 +20,16 @@
 </head>
 <body>
   {{ sprite() }}
-  <header class="top">
-    <a class="brand" href="{{ url_for('files') }}">
-      <svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg>Handlebreaks</a>
+  {#- Phones: [back] logo, page title (header_title, default the page's title). A subpage sets
+      back_url and back_label at its top level; static/phone.js goes back in the history instead
+      when the previous page was exactly that parent. Desktop: logo and name, as before. #}
+  <header class="top{{ ' has-back' if back_url }}">
+    {%- if back_url %}
+    <a class="hdr-back" href="{{ back_url }}" data-back aria-label="Back to {{ back_label }}">{{ icon('chevron') }}</a>
+    {%- endif %}
+    <a class="brand" href="{{ url_for('files') }}" aria-label="Handlebreaks">
+      <svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><span class="brand-name">Handlebreaks</span></a>
+    <span class="hdr-title" aria-hidden="true">{% block header_title %}{{ self.title() }}{% endblock %}</span>
     <nav class="tabs" aria-label="Pages">
       {% for endpoint, label, ico, active in nav %}
         <a href="{{ url_for(endpoint) }}" {% if request.endpoint in active %}aria-current="page"{% endif %}{{ nav_state(endpoint) }}>{{ icon(ico) }}<span>{{ label }}</span>{{ nav_badge(endpoint) }}</a>

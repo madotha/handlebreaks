@@ -2,11 +2,28 @@
 // - The bottom tab bar slides away while scrolling down (like the browser's address bar) and
 //   comes back on scrolling up or at the top or bottom of the page. html.nav-hidden moves the
 //   bar and everything placed above it (--tabbar-off in style.css).
+// - The header's back button (a subpage's [data-back], a link to its parent page) goes back in
+//   the history when the previous page was exactly that parent, so its scroll position and open
+//   state come back; otherwise (opened from a bookmark, a notification, another page) it opens
+//   the parent, so it never leaves the app.
 // - Installed app (no browser around it): pulling down at the top refreshes the page. A page can
 //   set window.pullRefresh (async) to refresh in place; otherwise it reloads.
 (function () {
   const phone = matchMedia("(max-width: 720px)");
   const root = document.documentElement;
+
+  // Header back button
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("[data-back]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    try {
+      const from = new URL(document.referrer), to = new URL(a.href);
+      if (from.origin === location.origin && from.pathname === to.pathname && history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+    } catch (err) { /* no referrer: follow the link */ }
+  });
 
   // Tab bar
   if (document.querySelector(".tabbar")) {

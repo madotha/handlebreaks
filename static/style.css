@@ -86,6 +86,7 @@ h3 { font-size: .95rem; font-weight: 650; }
   -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); }
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; letter-spacing: -.01em; color: var(--text); text-decoration: none; white-space: nowrap; }
 .brand-mark { width: 1.6rem; height: 1.6rem; flex: none; }
+.hdr-back, .hdr-title, .phone-only { display: none; }   /* phones only (header: back and page title) */
 .top nav.tabs { display: flex; gap: .15rem; height: 100%; }
 .top nav.tabs a { display: flex; align-items: center; gap: .45rem; padding: 0 .8rem; color: var(--muted); text-decoration: none;
   font-weight: 550; font-size: .92rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -748,6 +749,17 @@ input[type=file] { min-height: 0; padding: .35rem; max-width: 100%; font-size: .
   html.nav-hidden .tabbar { transform: translateY(100%); }
   .top { gap: .75rem; padding: env(safe-area-inset-top) 1rem 0; }
   .top nav.tabs { display: none; }
+  /* Header: [back] logo, page title (cut with "…"); the content's own title and back link are hidden */
+  .brand-name, .page-title, .settings-head { display: none; }
+  .phone-only { display: revert; }
+  .hdr-title { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; color: var(--text); }
+  .hdr-back { display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); margin: 0 -.25rem 0 -.7rem;
+    color: var(--text); border-radius: var(--radius-sm); }
+  .hdr-back .i { width: 1.4rem; height: 1.4rem; transform: rotate(90deg); }
+  .hdr-back:hover { background: var(--surface-2); }
+  .top .brand { flex: none; min-width: var(--tap); justify-content: center; }
+  .top .brand-mark { width: 1.75rem; height: 1.75rem; }
   .top .pill { font-size: .72rem; padding: .2rem .55rem; }
   .top .pill time { display: none; }
   main { padding: 1.1rem 1rem calc(var(--tabbar-h) + 1.5rem); }
@@ -1052,7 +1064,7 @@ input.medium { max-width: 26rem; }
   .row-actions button, .row-actions a.button, .more-dirs, .col-menu-reset, .select-matching button, .share-scan button { --control-h: var(--tap); }
   .icon-btn, .icon-btn.icon-lg, .sort-bar .collapse-all { width: var(--tap); height: var(--tap); }
   input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; }
-  label.check, label.inline, .select-all-phone, .fp-opt, .view-tabs a, .settings-head .settings-back { min-height: var(--tap); }
+  label.check, label.inline, .select-all-phone, .fp-opt, .view-tabs a { min-height: var(--tap); }
   .info-btn, .sort-chip, .account-link { position: relative; }
   .link-btn { min-height: var(--tap); }
   .sort-chip { min-height: 2.4rem; }
@@ -1152,7 +1164,6 @@ input.medium { max-width: 26rem; }
 }
 
 /* ─── Settings pages (settings.html, static/settings.js) ───────────────────── */
-.settings-head .settings-back, .settings-head .side-group { display: none; }
 .settings-title { font-size: 1.3rem; margin: .2rem 0 1rem; }
 .panel-title { font-size: 1.02rem; font-weight: 650; margin: 0 0 1rem; }
 .page-head .panel-title { margin: 0; }
@@ -1214,9 +1225,6 @@ form.dirty .settings-save { border-color: var(--accent); box-shadow: var(--shado
   .side a:has(+ .side-group), .side a:last-child { border-bottom-width: 1px; border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
   .side a[aria-current] { box-shadow: none; background: var(--surface); }
   .side-chevron { display: inline-flex; transform: rotate(-90deg); color: var(--muted); }
-  .settings-head .settings-back { display: inline-flex; align-items: center; gap: .3rem; min-height: var(--tap); font-weight: 600; text-decoration: none; }
-  .settings-head .settings-back span { font-size: 1.4rem; line-height: 1; }
-  .settings-head .side-group { display: block; padding: 0; margin: .3rem 0 0; }
   .settings-title { margin: .1rem 0 .8rem; }
   .settings-save { bottom: calc(var(--tabbar-off) + .5rem); }
   dl.about-list { grid-template-columns: 1fr; gap: .1rem; }

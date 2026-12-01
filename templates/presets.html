@@ -4,7 +4,7 @@
 {% block title %}Presets{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div class="head-line"><h1>Presets</h1>{% call info("Presets", "Presets") %}
+  <div class="head-line"><h1 class="page-title">Presets</h1>{% call info("Presets", "Presets") %}
     <p>Each share encodes with its own preset, or the default one. A preset chosen when queueing wins over both.</p>
     <p>Built-in presets and the editor's choices come from the installed HandBrakeCLI, so they always match its version.</p>
     <p class="meta">{% if caps.available %}HandBrake preset format {{ caps.version.VersionMajor if caps.version else '?' }}.{% else %}HandBrakeCLI not found: built-in presets and checks are unavailable.{% endif %}</p>

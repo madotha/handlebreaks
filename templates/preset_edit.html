@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_info.html" import info as info_pop %}
 {% block title %}{{ p.PresetName }}{% endblock %}
+{% set back_url = url_for('presets_page') %}{% set back_label = 'Presets' %}
 
 {# One editor field. name: the input name (audio tracks use a<n>-<key>) #}
 {% macro ignored(f) %}{% if f.unsupported %} <span class="badge badge-warn" data-tip="The encoding HandBrakeCLI doesn't know this setting and ignores it when encoding">ignored by the worker</span>{% endif %}{% endmacro %}
@@ -57,13 +58,13 @@
 
 {% block content %}
 <div class="page-head">
-  <h1>{{ p.PresetName }} {% if is_default %}<span class="badge">default</span>{% endif %}</h1>
+  <h1 class="page-title">{{ p.PresetName }} {% if is_default %}<span class="badge">default</span>{% endif %}</h1>
   <div class="row-actions">
     <a class="button" href="{{ url_for('preset_export', pid=pid) }}">Export</a>
     <a class="button" href="{{ url_for('presets_page') }}">All presets</a>
   </div>
 </div>
-<p class="muted">Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
+<p class="muted">{% if is_default %}<span class="badge phone-only">default</span> {% endif %}Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 
 <details class="panel compat" {% if compat.notes or not caps.available %}open{% endif %}>
