@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.12.0] - 2026-12-01
+
 ### Changed
 - Status page on phones: the list starts higher up. **All** (select all shown), the search and the **⋯** menu share one row, the Columns menu is gone (entries are cards), and the tab's explanation moved into the menu as **About this list**. The tabs are named **Review** and **Kept**, so all four fit without scrolling sideways.
 - Phones: the bar at the top shows the logo and the page's name instead of "Handlebreaks", so the page itself starts higher up. Presets and settings pages get a back arrow there: it returns to the list you came from, at the same place, and opens the list when you came from elsewhere (a bookmark, a link), so it never leaves the app.
