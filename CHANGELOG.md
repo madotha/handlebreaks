@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.11.1] - 2026-12-01
+
 ### Changed
 - Phones: every button, link, tab and checkbox can be tapped within at least 44 × 44 px, as Apple and Android recommend. Small controls like the ⓘ buttons and sort chips keep their look and get an invisible tap area around them; a folder's checkbox on the Files page also reacts to a tap next to it.
 
