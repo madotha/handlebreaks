@@ -256,6 +256,13 @@
         });
       });
     });
+    // Phones: the 44 px area around a folder checkbox ticks it instead of opening the folder
+    root.querySelectorAll(".dir-hit").forEach((h) => h.addEventListener("click", (e) => {
+      const t = h.querySelector(".dir-toggle");
+      if (e.target === t) return;
+      e.preventDefault();
+      if (!t.disabled) t.click();
+    }));
     root.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => more(b)));
     root.querySelectorAll("[data-more-dirs]").forEach((b) => b.addEventListener("click", () => moreDirs(b)));
     update();

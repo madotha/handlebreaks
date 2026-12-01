@@ -16,7 +16,7 @@
   const members = (box) => {
     if (box.matches(".dir-toggle")) {
       const level = box.closest("details").parentElement;
-      return [...level.querySelectorAll(":scope > details.dir > summary > .dir-toggle")].filter(ok);
+      return [...level.querySelectorAll(":scope > details.dir > summary .dir-toggle")].filter(ok);
     }
     return [...document.querySelectorAll(FILE_BOX)].filter(ok);
   };

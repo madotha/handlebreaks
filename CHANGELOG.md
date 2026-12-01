@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+- Phones: every button, link, tab and checkbox can be tapped within at least 44 × 44 px, as Apple and Android recommend. Small controls like the ⓘ buttons and sort chips keep their look and get an invisible tap area around them; a folder's checkbox on the Files page also reacts to a tap next to it.
+
+### Fixed
+- Phones: Settings → Encoding (and other pages with a folder check) scrolled sideways when a folder path was too long for the screen.
+- Phones: the preset editor's "edit the full preset as JSON" box made iPhones zoom in.
+
 ## [4.11.0] - 2026-11-24
 
 ### Added

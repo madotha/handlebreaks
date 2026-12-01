@@ -131,6 +131,7 @@ input, select, textarea { font: inherit; font-size: .92rem; color: var(--text); 
 input:not([type=checkbox]):not([type=radio]), select { min-height: var(--control-h); padding: 0 .7rem; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; accent-color: var(--accent); margin: 0; cursor: pointer; }
+.dir-hit { display: contents; }   /* phones: a 44 px tap area around the folder checkbox */
 select { max-width: 100%; padding-right: 2rem; appearance: none; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right .65rem center; }
@@ -564,7 +565,7 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .field label.check input { flex: none; }
 .field input:not([type=checkbox]):not([type=radio]), .field select { width: 100%; }
 .field input.short { width: 8rem; }
-.checks { list-style: none; padding: 0; margin: .4rem 0 0; font-size: .84rem; }
+.checks { list-style: none; padding: 0; margin: .4rem 0 0; font-size: .84rem; overflow-wrap: anywhere; }
 .checks .ok { color: var(--ok); }
 .checks .missing { color: var(--muted); }
 ol.plain { margin: 0; padding-left: 1.4rem; }
@@ -819,7 +820,6 @@ input[type=file] { min-height: 0; padding: .35rem; max-width: 100%; font-size: .
 
   /* Folder rows, two lines: name (↻ while open) and size; bar, share optimized and counts */
   .tree summary { flex-wrap: wrap; gap: .15rem .55rem; padding: .5rem .7rem; min-height: 0; }
-  .icon-btn { width: 2.2rem; height: 2.2rem; }       /* touch targets */
   .tooltip { display: none; }
   .tree summary .meta, .tree summary .opt { display: contents; }
   .tree summary .dirname { order: 1; flex: 1 1 0; min-width: 0; }
@@ -869,7 +869,7 @@ input[type=file] { min-height: 0; padding: .35rem; max-width: 100%; font-size: .
   .status-sort { display: flex; margin: 0 0 .6rem; border-top: 0; padding-top: 0; }
   .select-all-phone { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem .3rem; font-size: .88rem; }
   .brand { padding: .6rem 0; }
-  details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .6rem; }
+  details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .75rem; }   /* 44 px tall */
   .preset-list td a { display: inline-block; padding: .3rem 0; }
   .view-tabs .tab-long { display: none; }
   .view-tabs .tab-short { display: inline; }
@@ -1044,16 +1044,29 @@ input.medium { max-width: 26rem; }
 @media (max-width: 720px) {
   /* iOS zooms into fields under 16 px and doesn't zoom back */
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea,
-  .name-input textarea, .bulk-list .name-input textarea { font-size: 16px; }
+  .name-input textarea, .bulk-list .name-input textarea, textarea.json, input.mono, textarea.small-json { font-size: 16px; }
 
-  /* Tap targets of about 40 px or more */
-  :root { --control-h: 2.6rem; }
-  .row-actions button, .row-actions a.button { --control-h: 2.5rem; }
-  .more-dirs { --control-h: 2.5rem; }
-  .sort-chip { min-height: 2.4rem; }
-  .icon-btn { width: 2.25rem; height: 2.25rem; }
-  .icon-btn.icon-lg { width: 2.6rem; height: 2.6rem; }
+  /* Tap targets of at least 44 px (--tap). Small controls keep their look and get an invisible
+     44 px square or band around them (.info-btn, .sort-chip, .fp-edit, .dir-hit; the Retro and
+     Millennium themes' small account button). */
+  :root { --tap: 2.75rem; --control-h: var(--tap); }
+  .row-actions button, .row-actions a.button, .more-dirs, .col-menu-reset, .select-matching button, .share-scan button { --control-h: var(--tap); }
+  .icon-btn, .icon-btn.icon-lg, .sort-bar .collapse-all { width: var(--tap); height: var(--tap); }
   input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; }
+  label.check, label.inline, .select-all-phone, .fp-opt, .view-tabs a, .settings-head .settings-back { min-height: var(--tap); }
+  .info-btn, .sort-chip, .account-link { position: relative; }
+  .link-btn { min-height: var(--tap); }
+  .sort-chip { min-height: 2.4rem; }
+  .sort-bar { padding-block: .2rem; }   /* room for the chips' tap band inside the scrolling bar */
+  .crumb-bar button { min-height: var(--tap); }
+  .info-btn::after, .account-link::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--tap); height: var(--tap); transform: translate(-50%, -50%); }
+  .sort-chip::after, .fp-edit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--tap); transform: translateY(-50%); }
+  .fp-edit { position: relative; }
+  .replace-dialog .row-actions button { --control-h: var(--tap); }
+  .replace-dialog label.check { display: block; padding: .25rem 0; }
+  .editor-tabs button { min-height: var(--tap); }
+  .preset-list td a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; }
+  .dir-hit { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.75rem; flex: none; position: relative; z-index: 1; }
 
   /* Tab bar: badge on the icon, the encode's progress as a ring around it */
   .tab-icon .nav-badge { position: absolute; top: -.4rem; left: calc(100% - .45rem); min-width: 1.05rem; height: 1.05rem; font-size: .6rem;
@@ -1194,7 +1207,7 @@ form.dirty .settings-save { border-color: var(--accent); box-shadow: var(--shado
   .side a:has(+ .side-group), .side a:last-child { border-bottom-width: 1px; border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
   .side a[aria-current] { box-shadow: none; background: var(--surface); }
   .side-chevron { display: inline-flex; transform: rotate(-90deg); color: var(--muted); }
-  .settings-head .settings-back { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.4rem; font-weight: 600; text-decoration: none; }
+  .settings-head .settings-back { display: inline-flex; align-items: center; gap: .3rem; min-height: var(--tap); font-weight: 600; text-decoration: none; }
   .settings-head .settings-back span { font-size: 1.4rem; line-height: 1; }
   .settings-head .side-group { display: block; padding: 0; margin: .3rem 0 0; }
   .settings-title { margin: .1rem 0 .8rem; }
