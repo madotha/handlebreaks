@@ -331,10 +331,19 @@
       const info = document.createElement("span");
       info.className = "step-info";
       info.textContent = s.state === "done" ? "done" + (s.took ? " · " + s.took : "")
-        : s.state === "active" ? `${Math.round(s.pct)} %` + (s.eta ? ` · ${s.eta} left` : "") : "next";
+        : s.state === "active" ? `${Math.round(s.pct)} %` + (s.eta ? ` · ${etaText(s.eta)} left` : "") : "next";
       row.append(label, meter, info);
       return row;
     }));
+  }
+
+  // HandBrake's "00h07m12s" as "7 min" or "1 h 5 min" (the eta filter in webui.py does the same)
+  function etaText(eta) {
+    const m = /^(\d+)h(\d+)m(\d+)s$/.exec(eta || "");
+    if (!m) return eta || "–";
+    const mins = Math.round((+m[1] * 3600 + +m[2] * 60 + +m[3]) / 60);
+    if (mins < 1) return "under 1 min";
+    return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
   }
 
   // When the encode was paused (epoch seconds): today only the time
@@ -411,7 +420,7 @@
         setText("[data-cur-name]", cur.file);
         setText("[data-cur-pct]", cur.pct || "0");
         setText("[data-cur-fps]", cur.fps || "–");
-        setText("[data-cur-eta]", cur.eta || "–");
+        setText("[data-cur-eta]", etaText(cur.eta));
         $("[data-cur-about]").hidden = !cur.eta_about;
         $("[data-cur-bar]").style.width = (cur.pct || 0) + "%";
         renderSteps(cur);

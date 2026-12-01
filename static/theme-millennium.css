@@ -242,6 +242,7 @@
     & .tabbar a[aria-current] { color: #fff; font-weight: 700; background: linear-gradient(180deg, #1941a5, #1e52b7);
       box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .5); }
     & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
+    & .view-tabs a { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
   }
 }
 @supports (-moz-appearance: none) {

@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+- Status page on phones: the list starts higher up. **All** (select all shown), the search and the **⋯** menu share one row, the Columns menu is gone (entries are cards), and the tab's explanation moved into the menu as **About this list**. The tabs are named **Review** and **Kept**, so all four fit without scrolling sideways.
+- The time left of the running encode reads "7 min" or "1 h 5 min" instead of HandBrake's "00h07m12s".
+
 ## [4.11.1] - 2026-12-01
 
 ### Changed

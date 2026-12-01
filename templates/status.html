@@ -65,11 +65,11 @@
         the big number is the whole file. status.js renders the same markup on updates. #}
     <div class="now-steps" data-cur-steps {% if not (cur and cur.steps) %}hidden{% endif %}>
       {%- for s in (cur.steps if cur and cur.steps else []) %}
-      <div class="now-step {{ s.state }}"><span class="step-label">{{ s.label }}</span><span class="meter"><span style="width: {{ s.pct }}%"></span></span><span class="step-info">{% if s.state == 'done' %}done{% if s.took %} · {{ s.took }}{% endif %}{% elif s.state == 'active' %}{{ '%.0f' % s.pct }} %{% if s.eta %} · {{ s.eta }} left{% endif %}{% else %}next{% endif %}</span></div>
+      <div class="now-step {{ s.state }}"><span class="step-label">{{ s.label }}</span><span class="meter"><span style="width: {{ s.pct }}%"></span></span><span class="step-info">{% if s.state == 'done' %}done{% if s.took %} · {{ s.took }}{% endif %}{% elif s.state == 'active' %}{{ '%.0f' % s.pct }} %{% if s.eta %} · {{ s.eta|eta }} left{% endif %}{% else %}next{% endif %}</span></div>
       {%- endfor %}
     </div>
     {%- set act = (cur.steps|selectattr('state', 'equalto', 'active')|first) if cur and cur.steps else none %}
-    <p class="muted small now-stats"><span class="now-step-short" data-cur-step-short {% if not act %}hidden{% endif %}>{% if act %}{{ cur.step_short }} · {{ '%.0f' % act.pct }} % · {% endif %}</span><span class="now-held" data-cur-held {% if not held %}hidden{% endif %}>Paused · </span><span class="now-fps"><span data-cur-fps>{{ (cur.fps if cur else '–') or '–' }}</span> fps · </span><span data-cur-about {% if not (cur and cur.eta_about) %}hidden{% endif %}>about </span><span data-cur-eta>{{ (cur.eta if cur else '–') or '–' }}</span> left</p>
+    <p class="muted small now-stats"><span class="now-step-short" data-cur-step-short {% if not act %}hidden{% endif %}>{% if act %}{{ cur.step_short }} · {{ '%.0f' % act.pct }} % · {% endif %}</span><span class="now-held" data-cur-held {% if not held %}hidden{% endif %}>Paused · </span><span class="now-fps"><span data-cur-fps>{{ (cur.fps if cur else '–') or '–' }}</span> fps · </span><span data-cur-about {% if not (cur and cur.eta_about) %}hidden{% endif %}>about </span><span data-cur-eta>{{ (cur.eta if cur else '')|eta }}</span> left</p>
     {#- Phones: the encode is one line at the top; this shows the whole panel #}
     <button type="button" class="icon-btn cur-toggle" data-cur-toggle aria-expanded="false" aria-label="Show the encode's details and Stop" data-tip="Details and Stop">{{ icon('chevron') }}</button>
   </div>
@@ -82,7 +82,7 @@
   <div class="tabs-line">
   <nav class="view-tabs" aria-label="Status views">
     {% for key, label in views.items() %}
-      <a href="{{ url_for('status', view=key) }}" {% if key == q.view %}aria-current="page"{% endif %}>{% if key in ('review', 'originals') %}<span class="tab-long">{{ label }}</span><span class="tab-short">{{ 'Review' if key == 'review' else 'Originals' }}</span>{% else %}{{ label }}{% endif %} <span class="tab-count" data-count="{{ key }}">{{ q.counts.get(key, 0)|count }}</span></a>
+      <a href="{{ url_for('status', view=key) }}" {% if key == q.view %}aria-current="page"{% endif %}>{% if key in ('review', 'originals') %}<span class="tab-long">{{ label }}</span><span class="tab-short">{{ 'Review' if key == 'review' else 'Kept' }}</span>{% else %}{{ label }}{% endif %} <span class="tab-count" data-count="{{ key }}">{{ q.counts.get(key, 0)|count }}</span></a>
     {% endfor %}
   </nav>
   {{ info_button(tab_info, views[q.view], 'tab-info') }}
@@ -110,6 +110,8 @@
     <p class="meta">Lists show 100 entries at a time. Progress and counts update every few seconds.</p>
   {% endcall %}
   </div>
+  {#- Phones: search, Select all and More share one row (both forms display: contents) #}
+  <div class="list-tools">
   <form class="filters queue-filter" method="get" data-queue-filter data-view="{{ q.view }}" data-sort="{{ q.sort.get('sort', '') }}" data-dir="{{ q.sort.get('dir', '') }}">
     {% if q.view == 'queue' %}
       <select name="state" aria-label="Show">
@@ -138,7 +140,7 @@
     <input type="hidden" name="state" value="{{ q.state }}" data-state>
     <input type="hidden" name="q" value="{{ q.q }}" data-q>
     <span data-matching-keys hidden></span>{# "Select all N matching": the keys not shown as rows #}
-    <label class="select-all-phone"><input type="checkbox" data-select-all> Select all shown</label>{# phones: the table header with its checkbox is hidden #}
+    <label class="select-all-phone"><input type="checkbox" data-select-all aria-label="Select all shown"> <span class="sa-long">Select all shown</span><span class="sa-short">All</span></label>{# phones: the table header with its checkbox is hidden #}
     {#- Buttons for the ticked entries (phones: a bar at the bottom while something is ticked), then the
         ones for the whole list (phones: in the More menu) #}
     <div class="bulk-sel" data-bulk-sel>
@@ -158,8 +160,7 @@
       <button class="secondary" formaction="{{ url_for('status_dismiss') }}" data-needs-selection disabled title="Hide the selected entries here; nothing is deleted">Dismiss selected</button>
     {%- endif %}
     </div>
-    {{ info_button(tab_info, views[q.view], 'tab-info-phone') }}{# phones: no room next to the tabs #}
-    <button type="button" class="secondary more-btn" data-more-toggle aria-expanded="false" aria-controls="bulk-more">More {{ icon('dots') }}</button>
+    <button type="button" class="secondary more-btn" data-more-toggle aria-expanded="false" aria-controls="bulk-more" aria-label="More actions"><span class="more-label">More</span> {{ icon('dots') }}</button>
     <div class="bulk-all" id="bulk-more" data-more-menu>
     {%- if q.view == 'queue' %}
       <button class="danger" name="all" value="1" data-remove-all {% if not q.counts.get('waiting') %}disabled{% endif %}
@@ -181,8 +182,10 @@
       <button class="danger" formaction="{{ url_for('results_clear') }}"
               onclick="return confirm('Delete the history data? This forgets every encode result (done, failed …), deletes finished batch files, logs of failed encodes and results of replace jobs, and all dismissals. Encoded files are not touched.')">Delete history data…</button>
     {%- endif %}
+      <button type="button" class="secondary about-list" popovertarget="{{ tab_info }}" aria-haspopup="dialog">About this list</button>{# phones: the tabs leave no room for the ⓘ #}
     </div>
   </form>
+  </div>
   <nav class="sort-bar status-sort" aria-label="Sort the list">{# phones: the table header is hidden #}
     <span class="muted small">Sort by</span>
     {% for f in q.fields %}<a class="sort-chip{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}"

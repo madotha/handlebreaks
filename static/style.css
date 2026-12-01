@@ -435,7 +435,6 @@ th.sel, td.sel { width: 2rem; padding-right: 0; }
 .tabs-line { display: flex; align-items: flex-start; gap: .25rem; }
 .tabs-line > .view-tabs { flex: 1; min-width: 0; }
 .tabs-line > .info-btn { margin-top: .3rem; }
-.info-btn.tab-info-phone { display: none; }
 .view-tabs a { display: flex; align-items: center; gap: .45rem; padding: .5rem .85rem; color: var(--muted); text-decoration: none;
   font-weight: 600; white-space: nowrap; border-bottom: 2px solid transparent; }
 .view-tabs .tab-short { display: none; }
@@ -861,13 +860,13 @@ input[type=file] { min-height: 0; padding: .35rem; max-width: 100%; font-size: .
   .files-level td[data-label]::before { content: attr(data-label) ": "; }
 
   /* Status page queue: stacked rows */
-  .view-tabs a { padding: .5rem .35rem; gap: .2rem; font-size: .84rem; }
-  .tabs-line > .tab-info { display: none; }
-  .info-btn.tab-info-phone { display: inline-flex; margin-left: auto; }
-  .tab-info-phone + .more-btn { margin-left: .25rem; }
+  .view-tabs a { padding: .5rem .3rem; gap: .2rem; font-size: .84rem; }
+  .view-tabs { justify-content: space-between; gap: 0; }   /* the four tabs fit at 360 px */
+  .tabs-line > .info-btn { display: none; }   /* in the More menu: "About this list" */
   .view-tabs .tab-count { padding: .03rem .35rem; font-size: .7rem; }
   .status-sort { display: flex; margin: 0 0 .6rem; border-top: 0; padding-top: 0; }
   .select-all-phone { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem .3rem; font-size: .88rem; }
+  .select-all-phone .sa-long { display: none; }
   .brand { padding: .6rem 0; }
   details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .75rem; }   /* 44 px tall */
   .preset-list td a { display: inline-block; padding: .3rem 0; }
@@ -1029,7 +1028,7 @@ input.medium { max-width: 26rem; }
 
 /* ─── Phone-only parts, hidden on wider screens ───────────────────────────── */
 .bulk-sel, .bulk-all { display: contents; }
-.more-btn, .cur-toggle, .crumb-bar { display: none; }
+.more-btn, .cur-toggle, .crumb-bar, .about-list { display: none; }
 .cur-toggle .i { transition: transform .2s ease; }
 [data-current-panel].open .cur-toggle .i { transform: rotate(180deg); }
 /* Pull to refresh in the installed app (phone.js) */
@@ -1080,19 +1079,27 @@ input.medium { max-width: 26rem; }
 
   /* Status: the buttons for ticked entries are a bar at the bottom while something is ticked
      (status.js: .has-selection); the ones for the whole list are in the More menu */
-  #bulk { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; position: relative; }
-  #bulk .select-all-phone { margin: 0 0 0 .3rem; }
+  /* Search, Select all and More in one row: both forms only lend their children to .list-tools */
+  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .6rem; position: relative; }
+  .list-tools > form { display: contents; }
+  .list-tools .select-all-phone { order: 1; margin: 0 0 0 .3rem; min-width: var(--tap); }
+  .list-tools input[type=search] { order: 2; flex: 1 1 0; min-width: 0; }
+  .list-tools .more-btn { order: 3; margin-left: 0; width: var(--tap); padding: 0; }
+  .list-tools .more-label { display: none; }
+  .list-tools .queue-filter select { order: 4; flex: 1 1 100%; }
+  .list-tools .col-menu-slot { display: none; }   /* phones show cards, not columns */
   .bulk-sel { display: none; }
   #bulk.has-selection .bulk-sel { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; position: fixed; z-index: 25; left: 0; right: 0;
     bottom: var(--tabbar-off); padding: .6rem max(1rem, env(safe-area-inset-left)); background: var(--surface);
     border-top: 1px solid var(--border-strong); box-shadow: 0 -6px 18px rgba(0, 0, 0, .18); transition: bottom .25s ease; }
   .bulk-sel > button { flex: 1 1 40%; padding-inline: .6rem; }
   .bulk-sel > label { flex-basis: 100%; }
-  .more-btn { display: inline-flex; margin-left: auto; }
+  .more-btn { display: inline-flex; }
   .bulk-all { display: none; }
   .bulk-all.open { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; position: absolute; z-index: 22; right: 0;
     top: calc(100% + .35rem); width: min(19rem, 88vw); padding: .7rem; background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+  .bulk-all .about-list { display: inline-flex; }
   .bulk-all .inline-field { display: flex; }
   .bulk-all .inline-field select { flex: 1; min-width: 0; }
 

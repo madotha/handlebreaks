@@ -1657,6 +1657,18 @@ CODEC_NAMES = {
 UNKNOWN_CODEC = "unknown"                       # filter value for files without probe data
 
 
+@app.template_filter("eta")
+def eta_filter(eta):
+    """HandBrake's "00h07m12s" as "7 min" or "1 h 5 min" (static/status.js etaText() does the same)."""
+    secs = enc.eta_seconds(eta)
+    if secs is None:
+        return eta or "–"
+    mins = round(secs / 60)
+    if mins < 1:
+        return "under 1 min"
+    return f"{mins // 60} h {mins % 60} min" if mins >= 60 else f"{mins} min"
+
+
 @app.template_filter("codec_name")
 def codec_name(c):
     if not c or c == UNKNOWN_CODEC:
