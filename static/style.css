@@ -752,6 +752,7 @@ input[type=file] { min-height: 0; padding: .35rem; max-width: 100%; font-size: .
   /* Header: [back] logo, page title (cut with "…"); the content's own title and back link are hidden */
   .brand-name, .page-title, .settings-head { display: none; }
   .phone-only { display: revert; }
+  .wide-only { display: none; }
   .hdr-title { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; color: var(--text); }
   .hdr-back { display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); margin: 0 -.25rem 0 -.7rem;
@@ -1052,7 +1053,8 @@ input.medium { max-width: 26rem; }
 .ptr.ready .i { transform: rotate(180deg); }
 .ptr.busy .i { animation: spin 1s linear infinite; }
 
-@media (max-width: 720px) {
+/* Phones, and touch screens of any width (a phone turned sideways or a tablet gets the wide layout) */
+@media (max-width: 720px), (pointer: coarse) {
   /* iOS zooms into fields under 16 px and doesn't zoom back */
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea,
   .name-input textarea, .bulk-list .name-input textarea, textarea.json, input.mono, textarea.small-json { font-size: 16px; }
@@ -1078,6 +1080,23 @@ input.medium { max-width: 26rem; }
   .editor-tabs button { min-height: var(--tap); }
   .preset-list td a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; }
   .dir-hit { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin: -.75rem; flex: none; position: relative; z-index: 1; }
+  details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .75rem; }   /* 44 px tall */
+  /* parts only the wide layout has (touch screens wider than 720 px) */
+  .top nav.tabs a { min-width: var(--tap); justify-content: center; }
+  .top .brand { min-width: var(--tap); min-height: var(--tap); justify-content: center; }
+  a.sort-link { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .sort-bar .col-menu > summary { height: var(--tap); }
+  .side a { min-height: var(--tap); }
+}
+
+/* Short screens (a phone turned sideways): only the header stays at the top */
+@media (min-width: 721px) and (max-height: 500px) {
+  .action-bar { position: static; }
+  .files-level thead th { top: var(--header-h); }
+  .preset-editor .editor-tabs, .side { position: static; }
+}
+
+@media (max-width: 720px) {
 
   /* Tab bar: badge on the icon, the encode's progress as a ring around it */
   .tab-icon .nav-badge { position: absolute; top: -.4rem; left: calc(100% - .45rem); min-width: 1.05rem; height: 1.05rem; font-size: .6rem;

@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+- Touch screens wider than a phone (a phone turned sideways, a tablet) get the same 44 px tap targets and 16 px text fields as phones, also for the header's page icons, column headers and the settings list.
+- Short screens (a phone turned sideways): the Files page's action bar, the preset editor's tabs and the settings list no longer stay pinned below the header, so they don't cover most of the screen.
+- Preset editor on phones: the "All presets" button is gone; the back arrow at the top does the same.
+
 ## [4.12.0] - 2026-12-01
 
 ### Changed
