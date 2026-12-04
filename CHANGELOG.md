@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.13.0] - 2026-12-04
+
 ### Added
 - **Clear all notifications**: a button below the notifications closes all of them at once, including those waiting behind **+N more**. It shows whenever there is a notification.
 
