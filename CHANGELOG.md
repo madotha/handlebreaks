@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- **Clear all notifications**: a button below the notifications closes all of them at once, including those waiting behind **+N more**. It shows whenever there is a notification.
+
+### Changed
+- The **+N more** chip above the notifications turns into **Show fewer** once it shows all of them (it was **Close all**).
+
+### Fixed
+- With many notifications shown at once, they were squashed until their text was cut off. The list now scrolls.
+
 ## [4.12.1] - 2026-12-01
 
 ### Changed

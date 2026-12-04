@@ -6,8 +6,8 @@
 // meanwhile. The popups on screen are kept per tab in sessionStorage with their time left, so
 // the next page or a reload shows them again where they were. When more come than fit, the
 // oldest wait hidden behind a "+N more" chip (their time bar only starts once they show);
-// the chip shows them all (and then closes all), and a waiting one moves up whenever one on
-// screen goes.
+// the chip shows them all (and fewer again), and a waiting one moves up whenever one on screen
+// goes. "Clear all notifications" below the popups closes every one, waiting ones too.
 (function () {
   const box = document.querySelector("[data-toasts]");
   if (!box) return;
@@ -30,9 +30,18 @@
   box.prepend(more);
   let expanded = false;                             // the chip was clicked: show all
   more.addEventListener("click", () => {
-    if (expanded) [...open.keys()].forEach(dismiss);   // "Close all"
-    else { expanded = true; layout(); }
+    expanded = !expanded;
+    layout();
+    box.scrollTop = box.scrollHeight;               // the newest stay in view
   });
+  const clear = document.createElement("button");   // always the last one, below the popups
+  clear.type = "button";
+  clear.className = "toast-more toast-clear";
+  clear.textContent = "Clear all notifications";
+  clear.setAttribute("aria-live", "off");           // not read out with every first popup
+  clear.hidden = true;
+  box.append(clear);
+  clear.addEventListener("click", () => [...open.keys()].forEach(dismiss));   // oldest first: no waiting one flashes up
   function layout() {
     const live = [...box.querySelectorAll(".toast:not(.leaving)")];
     if (live.length <= max()) expanded = false;
@@ -40,8 +49,9 @@
     live.forEach((t, i) => { t.hidden = i < waiting; });   // the oldest wait; a hidden one's bar doesn't run
     box.classList.toggle("expanded", expanded);
     more.hidden = !expanded && waiting <= 0;
-    more.textContent = expanded ? "Close all" : `+${waiting} more`;
-    more.setAttribute("aria-label", expanded ? "Close all notifications" : `Show ${waiting} more notification${waiting === 1 ? "" : "s"}`);
+    clear.hidden = !box.querySelector(".toast");    // stays until the last one has faded out, so nothing jumps
+    more.textContent = expanded ? "Show fewer" : `+${waiting} more`;
+    more.setAttribute("aria-label", expanded ? "Show fewer notifications" : `Show ${waiting} more notification${waiting === 1 ? "" : "s"}`);
   }
   function timeLeft(t, total) {                     // ms left on the popup's time bar
     const bar = t.querySelector(".toast-bar");
@@ -89,7 +99,7 @@
     save();
     t.classList.add("leaving");
     layout();                                       // a waiting popup moves up
-    setTimeout(() => t.remove(), 200);
+    setTimeout(() => { t.remove(); layout(); }, 200);
   }
 
   // total: seconds until it hides (0 = until closed); left: ms of that still to go (restored popups)
@@ -119,7 +129,7 @@
     close.addEventListener("click", () => dismiss(t));
     actions.append(go, close);
     t.append(mark, body, actions);
-    box.append(t);
+    clear.before(t);
     open.set(t, { ev, total });
 
     if (total) {
@@ -247,7 +257,8 @@
   window.addEventListener("pageshow", (e) => {      // back/forward cache: the popups may have changed meanwhile
     if (!e.persisted) return;
     open.clear();
-    box.replaceChildren(more);
+    box.replaceChildren(more, clear);
+    layout();
     restore();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });

@@ -186,7 +186,7 @@ label.inline { display: inline-flex; align-items: center; gap: .5rem; font-size:
 .toast.leaving { opacity: 0; transform: translateX(.75rem); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
 /* Time left until the popup hides (static/notify.js hides it when the animation ends) */
-.toast { position: relative; overflow: hidden; }
+.toast { position: relative; overflow: hidden; flex: none; }
 .toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tone); opacity: .7;
   transform-origin: left; animation: toast-time linear forwards; }
 /* hovering the stack holds all of them, so none moves away under the mouse */
@@ -194,10 +194,12 @@ label.inline { display: inline-flex; align-items: center; gap: .5rem; font-size:
 @keyframes toast-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .toast.restored { animation: none; }                /* shown again on the next page: no slide-in */
 /* "+N more": popups waiting for room; clicked, the stack shows all and scrolls */
-.toast-more { pointer-events: auto; align-self: flex-end; min-height: 0; padding: .25rem .7rem; border-radius: 99px;
+.toast-more { position: sticky; top: 0; z-index: 1; flex: none; pointer-events: auto; align-self: flex-end; min-height: 0; padding: .25rem .7rem; border-radius: 99px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop);
   font-size: .78rem; font-weight: 650; cursor: pointer; }
 .toasts .toast-more:hover { background: var(--surface-2); }
+/* "Clear all notifications" below the popups; stays in view while the expanded stack scrolls */
+.toast-clear { top: auto; bottom: 0; }
 .toasts.expanded { max-height: calc(100vh - 2rem); overflow-y: auto; pointer-events: auto; padding: .2rem; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
 @media (max-width: 720px) {
@@ -1065,6 +1067,7 @@ input.medium { max-width: 26rem; }
   :root { --tap: 2.75rem; --control-h: var(--tap); }
   .row-actions button, .row-actions a.button, .more-dirs, .col-menu-reset, .select-matching button, .share-scan button { --control-h: var(--tap); }
   .icon-btn, .icon-btn.icon-lg, .sort-bar .collapse-all { width: var(--tap); height: var(--tap); }
+  .toast-more { min-height: var(--tap); padding-inline: 1rem; }
   input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; }
   label.check, label.inline, .select-all-phone, .fp-opt, .view-tabs a { min-height: var(--tap); }
   .info-btn, .sort-chip, .account-link { position: relative; }
