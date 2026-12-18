@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.13.1] - 2026-12-18
+
+### Security
+- The Docker image is rebuilt with the current Debian 13 security updates, among them FFmpeg 7.1.6 (used by ffprobe to read the library's media files), glibc, dbus and shadow. No changes to Handlebreaks itself.
+
 ## [4.13.0] - 2026-12-04
 
 ### Added
