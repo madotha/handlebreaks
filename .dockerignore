@@ -40,4 +40,5 @@ pause-encode.txt
 paused
 .queue-edit/
 docs/
+tests/
 .github/
