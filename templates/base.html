@@ -1,4 +1,5 @@
 {% from "_icons.html" import icon, sprite %}
+{% from "_account.html" import theme_button, account_menu with context %}
 {% set nav = [('files', 'Files', 'files', ('files',)), ('status', 'Status', 'status', ('status',)),
               ('stats', 'Stats', 'stats', ('stats',)), ('presets_page', 'Presets', 'presets', ('presets_page', 'preset_edit')),
               ('settings_index', 'Settings', 'settings', ('settings', 'settings_index'))] %}
@@ -18,33 +19,65 @@
   {# Installed app: keeps the static files and shows a page of its own when the server is unreachable (HTTPS or localhost only) #}
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register({{ url_for('service_worker')|tojson }}).catch(function () {});</script>
 </head>
-<body>
+<body class="app page-{{ request.endpoint }}">
   {{ sprite() }}
-  {#- Phones: [back] logo, page title (header_title, default the page's title). A subpage sets
-      back_url and back_label at its top level; static/phone.js goes back in the history instead
-      when the previous page was exactly that parent. Desktop: logo and name, as before. #}
-  <header class="top{{ ' has-back' if back_url }}">
-    {%- if back_url %}
-    <a class="hdr-back" href="{{ back_url }}" data-back aria-label="Back to {{ back_label }}">{{ icon('chevron') }}</a>
-    {%- endif %}
+  <a class="skip-link" href="#main">Skip to the content</a>
+  {#- The sidebar: 248 px, below 1280 px a 72 px rail of icons (labels as tooltips, data-rail-tip),
+      on phones the tab bar at the bottom instead. static/notify.js keeps the live parts current. #}
+  <header class="sidebar">
     <a class="brand" href="{{ url_for('files') }}" aria-label="Handlebreaks">
       <svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><span class="brand-name">Handlebreaks</span></a>
-    <span class="hdr-title" aria-hidden="true">{% block header_title %}{{ self.title() }}{% endblock %}</span>
-    <nav class="tabs" aria-label="Pages">
+    <nav class="side-nav" aria-label="Pages">
       {% for endpoint, label, ico, active in nav %}
-        <a href="{{ url_for(endpoint) }}" {% if request.endpoint in active %}aria-current="page"{% endif %}{{ nav_state(endpoint) }}>{{ icon(ico) }}<span>{{ label }}</span>{{ nav_badge(endpoint) }}</a>
+        <a href="{{ url_for(endpoint) }}" data-rail-tip="{{ label }}" {% if request.endpoint in active %}aria-current="page"{% endif %}{{ nav_state(endpoint) }}>{{ icon(ico) }}<span class="side-label">{{ label }}</span>{{ nav_badge(endpoint) }}</a>
       {% endfor %}
     </nav>
-    <div class="top-end">
-      {%- set sv = scan_view() %}
-      <a class="pill busy" href="{{ url_for('status') }}#scan" data-scan-pill {% if not sv %}hidden{% endif %} data-tip="{{ sv.label ~ ': ' ~ sv.phase if sv else 'Scan' }}">Scanning<span data-scan-pill-pct>{% if sv and sv.pct is not none %} {{ sv.pct }} %{% endif %}</span></a>
-      <a class="account-link" href="{{ url_for('settings', section='security') }}" aria-label="Account ({{ account_user }})" data-tip="Signed in as {{ account_user }}">{{ icon('user') }}</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Color theme">
-        <span data-theme-icon="auto">{{ icon('auto') }}</span><span data-theme-icon="light" hidden>{{ icon('sun') }}</span><span data-theme-icon="dark" hidden>{{ icon('moon') }}</span>
-      </button>
+    {%- set share_rows = side_shares() %}
+    {% if share_rows %}
+    <section class="side-shares" aria-labelledby="side-shares-title">
+      <h2 id="side-shares-title">Library · optimized</h2>
+      <ul>
+        {% for s in share_rows %}
+        <li title="{{ s.title }}"><span class="ss-name">{{ s.name }}</span>
+          <span class="opt-bar" aria-hidden="true">{% for part in ('good', 'other', 'unknown') if s[part] %}<span class="viz-{{ part }}" style="flex: {{ s[part] }} 0 0"></span>{% endfor %}</span>
+          <span class="ss-pct">{{ s.pct ~ ' %' if s.pct is not none else '–' }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <div class="side-end">
+      {%- set se = encode_view() %}
+      <a class="side-encode{{ ' held' if se and se.held }}" href="{{ url_for('status') }}" data-side-encode data-rail-tip="{{ se.tip if se }}" {% if not se %}hidden{% endif %}>
+        <span class="se-line"><span class="se-label" data-se-label>{{ se.label if se }}</span><strong class="se-pct" data-se-pct>{{ se.pct_text if se }}</strong></span>
+        <span class="se-file" data-se-file>{{ se.file if se }}</span>
+        <span class="meter"><span data-se-bar style="width: {{ se.pct if se else 0 }}%"></span></span>
+        <span class="se-info" data-se-info>{{ se.info if se }}</span>
+      </a>
+      <div class="side-foot">
+        <button type="button" class="icon-btn account-btn" popovertarget="account-menu" data-info-btn aria-haspopup="dialog" aria-label="Account ({{ account_user }})" data-rail-tip="Signed in as {{ account_user }}">{{ icon('user') }}<span class="side-label">{{ account_user }}</span></button>
+        {{ theme_button() }}
+      </div>
     </div>
   </header>
-  <main>
+  {{ account_menu() }}
+  <div class="safe-top" aria-hidden="true"></div>
+  <main id="main">{# no tabindex: Safari would focus it on every click #}
+    {#- Page title area: title (block page_title, default the page's title), then block page_info (its ⓘ),
+        the scan's state and block page_actions. A subpage sets back_url and back_label at its top level:
+        phones show the way back above the title; static/phone.js goes back in the history instead when
+        the previous page was exactly that parent. #}
+    <header class="page-top">
+      {%- if back_url %}
+      <a class="back-link" href="{{ back_url }}" data-back aria-label="Back to {{ back_label }}">{{ icon('chevron') }}<span>{{ back_label }}</span></a>
+      {%- endif %}
+      <h1 class="page-title">{% block page_title %}{{ self.title() }}{% endblock %}</h1>
+      <div class="page-actions">
+        {% block page_info %}{% endblock %}
+        {%- set sv = scan_view() %}
+        <a class="pill busy" href="{{ url_for('status') }}#scan" data-scan-pill {% if not sv %}hidden{% endif %} data-tip="{{ sv.label ~ ': ' ~ sv.phase if sv else 'Scan' }}">Scanning<span data-scan-pill-pct>{% if sv and sv.pct is not none %} {{ sv.pct }} %{% endif %}</span></a>
+        {% block page_actions %}{% endblock %}
+      </div>
+    </header>
     {% if config_error and request.endpoint != 'settings' %}
       <p class="flash error">{{ config_error }} <a href="{{ url_for('settings_index') }}">Open settings</a></p>
     {% endif %}
@@ -78,6 +111,8 @@
       <a href="{{ url_for(endpoint) }}" {% if request.endpoint in active %}aria-current="page"{% endif %}{{ nav_state(endpoint) }}><span class="tab-icon">{{ icon(ico) }}{{ nav_badge(endpoint) }}</span>{{ label }}</a>
     {% endfor %}
   </nav>
+  <script src="{{ url_for('static', filename='motion.js') }}"></script>
+  <script src="{{ url_for('static', filename='panel.js') }}"></script>
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <script src="{{ url_for('static', filename='tooltip.js') }}"></script>
   <script src="{{ url_for('static', filename='info.js') }}"></script>

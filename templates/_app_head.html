@@ -1,18 +1,18 @@
 {# <head> part shared by every page and the offline page: viewport, colors, theme, app icons #}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f4f3f0" data-color="#f4f3f0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1b1c1f" data-color="#1b1c1f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f1ee" data-color="#f2f1ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0c" data-color="#0b0b0c" media="(prefers-color-scheme: dark)">
   {# Apply the chosen theme and mode before the first paint, also to the browser's or app's bar
      (static/theme.js switches the mode, static/settings.js previews themes) #}
   <script>
     window.themeColor = function (t) {
-      var bar = { light: "#f4f3f0", dark: "#1b1c1f", retro: "#0a246a", millennium: "#0054e3" }[t];
+      var bar = { light: "#f2f1ee", dark: "#0b0b0c", retro: "#0a246a", millennium: "#0054e3" }[t];
       document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = bar || m.dataset.color; });
     };
     /* theme (UI_STYLE): this browser's choice (localStorage "style"), else the setting. Retro and
        Millennium are light only (data-style + data-theme="light"); Modern takes the mode from the
-       header button's choice (localStorage "theme"), else the setting (UI_THEME) */
+       theme button's choice (localStorage "theme"), else the setting (UI_THEME) */
     window.applyStyle = function (s) {
       var r = document.documentElement, t = null;
       if (s === "retro" || s === "millennium") { r.dataset.style = s; r.dataset.theme = "light"; themeColor(s); return; }
@@ -26,6 +26,14 @@
       var s = null; try { s = localStorage.getItem("style"); } catch (e) {}
       applyStyle(s || document.documentElement.dataset.styleDefault);
     })();
+    /* Motion off (UI_MOTION=reduce or the system's setting): html[data-reduce], the one switch that
+       style.css and static/motion.js look at */
+    window.applyMotion = function () {
+      var r = document.documentElement;
+      r.toggleAttribute("data-reduce", r.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches);
+    };
+    applyMotion();
+    matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applyMotion);
   </script>
   <meta name="application-name" content="Handlebreaks">
   <meta name="apple-mobile-web-app-title" content="Handlebreaks">

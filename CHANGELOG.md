@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left.
+- Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
+- Windows, menus and notifications open and close with short animations, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
+
+### Changed
+- New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
+- On phones the theme button is on the **Settings** page.
+
 ## [4.13.1] - 2026-12-18
 
 ### Security

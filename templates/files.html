@@ -5,21 +5,22 @@
 {% from "_disk_card.html" import disk_card %}
 {% block title %}Files{% endblock %}
 
-{% block content %}
-{% include "_replace_progress.html" %}
-<div class="page-head">
-  <div class="head-line"><h1 class="page-title">Files</h1>{% call info("Files", "Web-UI#files") %}
+{% block page_info %}{% call info("Files", "Web-UI#files") %}
     <ul><li>Tick files to queue them, or a folder to select all {{ 'matching ' if filtered }}files in it. Folders load when opened.</li>
       <li>The round arrow scans a file or folder again. Hover over a button to see what it does.</li>
       <li>A folder's bar shows optimized files (green), other codecs (orange) and files not read yet (gray).</li>
       <li>Files with a finished encode get a Replace… button.</li></ul>
-  {% endcall %}</div>
+  {% endcall %}{% endblock %}
+{% block page_actions %}
   <form method="post" action="{{ url_for('start_scan') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ request.full_path }}">
     <button {% if scan_state.running %}disabled{% endif %}>Scan now</button>
   </form>
-</div>
+{% endblock %}
+
+{% block content %}
+{% include "_replace_progress.html" %}
 {% with compact=True %}{% include "_scan_progress.html" %}{% endwith %}
 
 {% if not total %}
@@ -38,9 +39,9 @@
   {% if not ffprobe %}<p class="flash info">ffprobe isn't installed, so codec, resolution and bitrate stay empty. Install ffmpeg to get them.</p>{% endif %}
 
   <div class="files-layout" data-files-layout>
-  <script>{# hidden: as last chosen; without a choice below 1440 px, where the panel would squeeze the table (also in files.js) #}
+  <script>{# hidden: as last chosen; without a choice below 1680 px, where the panel would squeeze the table (also in files.js) #}
     (function () { const v = localStorage.getItem("files:filters");
-      if (matchMedia("(min-width: 721px)").matches && (v === "hidden" || (!v && innerWidth < 1440))) document.querySelector("[data-files-layout]").classList.add("fp-collapsed"); })();</script>
+      if (matchMedia("(min-width: 721px)").matches && (v === "hidden" || (!v && innerWidth < 1680))) document.querySelector("[data-files-layout]").classList.add("fp-collapsed"); })();</script>
   <aside class="filter-panel" id="filter-panel" data-filter-panel aria-label="Filters">
     <form id="filter-form" class="filter-form" method="get" action="{{ url_for('files') }}" data-filter-form>
       <input type="hidden" name="f" value="1">

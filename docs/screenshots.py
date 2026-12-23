@@ -104,7 +104,7 @@ def scan_running(data, pid):
 
 def opaque_bars(pg):
     """Headless WebKit draws no blur behind the translucent bars, so content would show through."""
-    pg.add_style_tag(content=".top, .tabbar, .crumb-bar { background: var(--surface) !important; }")
+    pg.add_style_tag(content=".tabbar, .crumb-bar { background: var(--surface) !important; }")
 
 
 # ─── Screenshots ──────────────────────────────────────────────────────────────

@@ -68,7 +68,7 @@
     phone.addEventListener("change", () => {
       if (!phone.matches && layout.classList.contains("fp-open")) setOpen(false);
       const choice = localStorage.getItem("files:filters");
-      layout.classList.toggle("fp-collapsed", !phone.matches && (choice === "hidden" || (!choice && innerWidth < 1440)));
+      layout.classList.toggle("fp-collapsed", !phone.matches && (choice === "hidden" || (!choice && innerWidth < 1680)));
       sync();
     });
     sync();
@@ -403,7 +403,7 @@
   let crumbKey = "", crumbTick = false;
   function updateCrumbs() {
     crumbTick = false;
-    const line = document.querySelector(".top").getBoundingClientRect().bottom;
+    const line = document.querySelector(".safe-top").getBoundingClientRect().bottom;
     const path = !phone.matches ? [] : [...form.querySelectorAll("details.dir[open]")].filter((d) =>
       d.querySelector(":scope > summary").getBoundingClientRect().bottom < line && d.getBoundingClientRect().bottom > line + 48);
     const key = path.map((d) => d.dataset.path).join("\n");
@@ -543,7 +543,7 @@
     csrf.after(...[...newForm.querySelectorAll(':scope > input[type="hidden"]:not([name="csrf"])')].map((i) => document.importNode(i)));
     form.dataset.folderQuery = newForm.dataset.folderQuery || "";
     form.dataset.version = newForm.dataset.version || "";
-    const pageNext = document.querySelector('.page-head input[name="next"]'), newPageNext = doc.querySelector('.page-head input[name="next"]');
+    const pageNext = document.querySelector('.page-top input[name="next"]'), newPageNext = doc.querySelector('.page-top input[name="next"]');
     if (pageNext && newPageNext) pageNext.value = newPageNext.value;
     const chips = form.querySelectorAll(".sort-bar a.sort-chip"), newChips = newForm.querySelectorAll(".sort-bar a.sort-chip");
     chips.forEach((a, i) => {

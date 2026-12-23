@@ -433,6 +433,7 @@
       const removeAll = $("[data-remove-all]");
       if (removeAll) removeAll.disabled = !s.counts.waiting;
       window.renderScanProgress(s.scan, !!s.scan, s.scan_result);
+      window.renderEncode(s.side);
       const key = cur ? cur.key : "";
       if (key !== currentKey) forget("queue");   // the next file started: the queue's order changed
       const count = s.counts[T.view] || 0;

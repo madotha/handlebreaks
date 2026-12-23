@@ -61,11 +61,9 @@
   </div>
 {% endmacro %}
 
+{% block page_actions %}{% if last_scan %}<span class="muted small">Last scan: {{ last_scan|localtime }}</span>{% endif %}{% endblock %}
+
 {% block content %}
-<div class="page-head">
-  <h1 class="page-title">Stats</h1>
-  {% if last_scan %}<span class="muted">Last scan: {{ last_scan|localtime }}</span>{% endif %}
-</div>
 
 {% if not tiles %}
   <p class="empty">No data yet. Start a scan on the <a href="{{ url_for('files') }}">Files</a> page.</p>

@@ -56,15 +56,14 @@
   </fieldset>
 {% endmacro %}
 
-{% block content %}
-<div class="page-head">
-  <h1 class="page-title">{{ p.PresetName }} {% if is_default %}<span class="badge">default</span>{% endif %}</h1>
-  <div class="row-actions">
+{% block page_title %}{{ p.PresetName }}{% if is_default %} <span class="badge">default</span>{% endif %}{% endblock %}
+{% block page_actions %}
     <a class="button" href="{{ url_for('preset_export', pid=pid) }}">Export</a>
-    <a class="button wide-only" href="{{ url_for('presets_page') }}">All presets</a>{# phones: the header's back arrow #}
-  </div>
-</div>
-<p class="muted">{% if is_default %}<span class="badge phone-only">default</span> {% endif %}Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
+    <a class="button wide-only" href="{{ url_for('presets_page') }}">All presets</a>{# phones: the way back above the title #}
+{% endblock %}
+
+{% block content %}
+<p class="muted">Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 
 <details class="panel compat" {% if compat.notes or not caps.available %}open{% endif %}>

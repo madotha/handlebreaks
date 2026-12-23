@@ -10,7 +10,7 @@
     pop.style.removeProperty("top");
     pop.style.removeProperty("left");
     if (!btn || phone.matches) return;
-    const r = btn.getBoundingClientRect(), p = pop.getBoundingClientRect();
+    const r = btn.getBoundingClientRect(), p = { width: pop.offsetWidth, height: pop.offsetHeight };   // its size without the opening motion
     const left = Math.min(Math.max(8, r.left - 12), window.innerWidth - p.width - 8);
     const below = r.bottom + 6, above = r.top - p.height - 6;
     const top = below + p.height <= window.innerHeight - 8 || above < 8 ? below : above;

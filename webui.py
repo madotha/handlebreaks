@@ -235,7 +235,7 @@ SETTINGS_PAGES = {
                    "keeps a theme for one browser, e.g. Modern on the phone and Retro on the desktop."),
             S("UI_THEME", "Mode", "choice", "", "auto",
               choices=[("auto", "Follow the system"), ("light", "Light"), ("dark", "Dark")], scope="user",
-              modern_only=True, info="The theme button in the header changes it for one browser only."),
+              modern_only=True, info="The theme button (in the sidebar, on phones below the list of settings) changes it for one browser only."),
             S("UI_ACCENT", "Accent color", "accent", "", "amber", choices=list(ACCENTS.items()), scope="user",
               modern_only=True, info="The color of buttons, links and selections. Status and codec colors stay the same."),
         ]),
@@ -1048,7 +1048,60 @@ def nav_state():
     except Exception:                           # output folder offline: no badge rather than an error
         review = 0
     scan = scan_view()
-    return {"review": review, "pct": pct, "scanning": bool(scan), "scan": scan}
+    return {"review": review, "pct": pct, "scanning": bool(scan), "scan": scan, "encode": encode_view(cur)}
+
+
+@app.template_global()
+def encode_view(cur=False):
+    """The running encode for the sidebar (static/notify.js renderEncode()), or None. Reads only
+    the worker's small local files. cur = enc.current_progress() if the caller has it already."""
+    cur = enc.current_progress() if cur is False else cur
+    if not cur:
+        return None
+    try:
+        pct = min(100.0, max(0.0, float(cur.get("pct") or 0)))
+    except ValueError:
+        pct = 0.0
+    held = bool(cur.get("held_since"))
+    file = entry_parts(cur["key"])[1]
+    info = [f"{eta_filter(cur['eta'])} left" if cur.get("eta") and not held else "",
+            f"{cur['fps']} fps" if cur.get("fps") and not held else ""]
+    info = " · ".join(i for i in info if i) or ("Goes on with Continue" if held else "Starting")
+    label = f"{'Paused' if held else 'Encoding'} · {cur['i']} of {cur['n']}"
+    return {"label": label, "file": file, "pct": pct, "pct_text": f"{pct:.0f} %", "info": info, "held": held,
+            "tip": f"{label}: {file} ({info})"}
+
+
+_SIDE_SHARES = [None, 0.0, []]                  # database version and shares, when computed, rows
+SIDE_SHARES_KEEP = 30                           # seconds the rows are kept although the database changed
+
+
+@app.template_global()
+def side_shares():
+    """The shares for the sidebar: how many of their files are optimized. One count over the files
+    table, repeated only when the database changed and at most every SIDE_SHARES_KEEP seconds
+    (notifications and the API log write to the database, too)."""
+    if g.get("config_error"):
+        return []
+    names = {p: enc.SHARE_NAMES.get(p, p) for p in enc.ROOT_CANDIDATES}
+    version, now = (enc.db_version(), tuple(names.items())), time.monotonic()
+    old = _SIDE_SHARES[0]
+    if old and old[1] == version[1] and (old == version or now - _SIDE_SHARES[1] < SIDE_SHARES_KEEP):
+        return _SIDE_SHARES[2]
+    with closing(db()) as con:
+        counts = {r[0]: r[1:] for r in con.execute(
+            "SELECT substr(key, 1, instr(key, '/') - 1), COUNT(*), SUM(status = 'h265'), "
+            "SUM(status != 'h265' AND video_codec IS NULL), COALESCE(SUM(size), 0) FROM files GROUP BY 1")}
+    rows = []
+    for prefix, name in names.items():
+        total, good, unknown, size = counts.get(prefix, (0, 0, 0, 0))
+        rows.append({"name": name, "good": good, "unknown": unknown, "other": total - good - unknown,
+                     "pct": good * 100 // total if total else None,
+                     "title": f"{name}: {good:,} of {total:,} files optimized, {fmt_size(size)}" if total
+                              else f"{name}: not scanned yet"})
+    rows.sort(key=lambda r: natural(r["name"]))
+    _SIDE_SHARES[:] = [version, now, rows]
+    return rows
 
 
 def path_summary(path):
@@ -1796,7 +1849,7 @@ def health():
 # JS after an update; the newest file time covers local changes without a version bump.
 STATIC_V = enc.__version__ + "-" + format(int(max(f.stat().st_mtime for f in Path(app.static_folder).rglob("*")
                                                   if f.is_file())), "x")
-APP_COLOR = "#1b1c1f"                           # dark surface: splash screen and the manifest's bar color
+APP_COLOR = "#0b0b0c"                           # dark page: splash screen and the manifest's bar color
 
 
 @app.url_defaults
@@ -2840,6 +2893,7 @@ def live_status():
                    "queue": states["encoding"] + states["waiting"],
                    "review": len(awaiting_review()), "history": len(enc.history_entries()),
                    "originals": len(kept_list())},
+        "side": encode_view(cur),
         "scan": scan_view(),
         "scan_result": None if SCAN["running"] else {"summary": SCAN["summary"], "error": SCAN["error"]},
     }

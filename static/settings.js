@@ -191,6 +191,7 @@
   document.addEventListener("change", (e) => {
     const name = e.target.name;
     if (preview[name]) root.dataset[preview[name]] = e.target.value;
+    if (name === "UI_MOTION") window.applyMotion();
     if (name === "UI_THEME") {
       root.dataset.themeDefault = e.target.value;
       if (!deviceTheme()) applyTheme(e.target.value);

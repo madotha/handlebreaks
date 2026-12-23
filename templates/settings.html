@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_account.html" import theme_button with context %}
 {% from "_info.html" import info, info_button, info_panel %}
 {% block title %}{{ 'Settings' if index else title ~ ' · Settings' }}{% endblock %}
-{% block header_title %}{{ 'Settings' if index else title }}{% endblock %}
+{% block page_title %}{% if index %}Settings{% else %}<span class="wide-only">Settings</span><span class="phone-only">{{ title }}</span>{% endif %}{% endblock %}
 {% if not index %}{% set back_url = url_for('settings_index') %}{% set back_label = 'Settings' %}{% endif %}
 
 {# Form of one share (n = its number, or "new") #}
@@ -134,7 +135,7 @@
       <p class="field-meta"><button type="button" class="link-btn" data-reset hidden>Reset to default ({{ default_text(s) }})</button></p>
     {% endif %}
     {% if key == 'UI_THEME' %}
-      <p class="flash info" data-theme-device hidden>This browser uses its own theme from the header button (<span></span>).
+      <p class="flash info" data-theme-device hidden>This browser uses its own mode from the theme button (<span></span>).
         <button type="button" class="link-btn" data-theme-follow>Follow this setting</button></p>
     {% endif %}
     {% if key in locks and key not in env_overrides %}<p class="flash info">{{ locks[key] }}</p>
@@ -149,7 +150,6 @@
 {% block content %}
 <div class="settings{{ ' settings-index' if index }}">
   <nav class="side" aria-label="Settings pages">
-    <h1 class="page-title">Settings</h1>
     {% for group_name, items in settings_nav %}
       <p class="side-group">{{ group_name }}</p>
       {% for slug, page_title in items %}
@@ -157,6 +157,12 @@
           <span>{{ page_title }}</span><span class="side-chevron" aria-hidden="true">{{ icon('chevron') }}</span></a>
       {% endfor %}
     {% endfor %}
+    {% if index %}
+    <div class="side-account phone-only">{# phones have no sidebar: its account and theme buttons #}
+      <button type="button" class="secondary" popovertarget="account-menu" aria-haspopup="dialog">{{ icon('user') }}{{ account_user }}</button>
+      {{ theme_button() }}
+    </div>
+    {% endif %}
   </nav>
 
   <div class="settings-main">

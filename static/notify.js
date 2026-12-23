@@ -99,7 +99,7 @@
     save();
     t.classList.add("leaving");
     layout();                                       // a waiting popup moves up
-    setTimeout(() => { t.remove(); layout(); }, 200);
+    setTimeout(() => { t.remove(); layout(); }, window.Motion.ms("--dur-leave"));
   }
 
   // total: seconds until it hides (0 = until closed); left: ms of that still to go (restored popups)
@@ -158,13 +158,31 @@
       a.classList.toggle("encoding", nav.pct !== null);
       a.style.setProperty("--p", nav.pct === null ? 0 : nav.pct);
     });
+    window.renderEncode(nav.encode);
     window.renderScanProgress(nav.scan || null, nav.scanning);
   }
+
+  // The running encode in the sidebar (webui.encode_view(); null = none). Also called by
+  // static/status.js with its faster live updates.
+  window.renderEncode = function (e) {
+    const card = document.querySelector("[data-side-encode]");
+    if (!card) return;
+    card.hidden = !e;
+    if (!e) return;
+    card.classList.toggle("held", e.held);
+    card.dataset.railTip = e.tip;
+    const set = (name, text) => { const el = card.querySelector(`[data-se-${name}]`); if (el.textContent !== text) el.textContent = text; };
+    set("label", e.label);
+    set("pct", e.pct_text);
+    set("file", e.file);
+    set("info", e.info);
+    card.querySelector("[data-se-bar]").style.width = `${e.pct}%`;
+  };
 
   // The running scan's progress in every [data-scan-progress] (templates/_scan_progress.html).
   // Also called by static/status.js with its faster live updates. Once a scan seen here ends,
   // the box offers a reload, since the page shows the data from before the scan.
-  // The page tabs and the header pill follow it too: the dot on Files (its tooltip: phase and
+  // The page tabs and the pill next to the page title follow it too: the dot on Files (its tooltip: phase and
   // percentage), on phones a ring around the Files icon while the percentage is known.
   const seenScan = new WeakSet();
   window.renderScanProgress = function (scan, scanning, result) {

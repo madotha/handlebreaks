@@ -1,0 +1,19 @@
+{# Account and theme controls, imported "with context": the sidebar's (base.html) and, on phones,
+   the ones below the list of settings pages (settings.html) #}
+{% from "_icons.html" import icon %}
+{% macro theme_button() -%}
+<button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="Color theme">
+  <span data-theme-icon="auto">{{ icon('auto') }}</span><span data-theme-icon="light" hidden>{{ icon('sun') }}</span><span data-theme-icon="dark" hidden>{{ icon('moon') }}</span>
+</button>
+{%- endmacro %}
+
+{% macro account_menu() -%}
+<div popover id="account-menu" class="info-pop menu-pop" role="dialog" aria-label="Account">
+  <p class="menu-title">Signed in as <strong>{{ account_user }}</strong></p>
+  <a class="menu-item" href="{{ url_for('settings', section='security') }}">{{ icon('user') }}Login &amp; security</a>
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="menu-item">{{ icon('signout') }}Sign out</button>
+  </form>
+</div>
+{%- endmacro %}
