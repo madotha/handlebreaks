@@ -475,7 +475,7 @@ a.sort-link.active, th[aria-sort="ascending"], th[aria-sort="descending"] { colo
 .date-range input { width: 100%; font-variant-numeric: tabular-nums; }
 .fp-group .flash { margin: .4rem 0 0; font-size: .82rem; }
 .fp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
-.fp-foot .hint { flex: 1 1 18rem; margin: 0; }
+.fp-foot .hint { flex: 1 1 18rem; max-width: none; margin: 0; }
 .fp-foot a.button { font-size: .9rem; }
 .filter-form:not(.fp-pending) .fp-apply { display: none; }
 .fp-keep[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--link); }
