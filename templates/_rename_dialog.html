@@ -1,8 +1,8 @@
-{# "Fix language tags…" (static/bulkreplace.js, window.BulkRename): files whose language tag doesn't match their audio, Files page. #}
+{# "Fix language tags…" (static/renametags.js, window.BulkRename): files whose language tag doesn't match their audio, Files page. #}
 {% from "_info.html" import info %}
 <dialog class="replace-dialog bulk-dialog" data-rename-dialog data-preview-url="{{ url_for('rename_preview') }}"
         data-submit-url="{{ url_for('rename_bulk') }}" data-csrf="{{ csrf_token() }}"
-        data-done="renamed" data-jobs="renames" data-loading="Reading the audio tracks …">
+        data-loading="Reading the audio tracks …">
   <form method="dialog">
     <div class="head-line"><h2>Fix language tags</h2>{% call info("Fix language tags", "Replacing-Originals#language-tag") %}
       <p>Reads the audio tracks of the selected files and lists those whose name has a different language tag, with the corrected name.</p>

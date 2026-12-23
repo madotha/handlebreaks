@@ -992,11 +992,12 @@ def history_entries(result="", older_than=None):
     return out
 
 
-def last_presets(keys):
+def last_presets(keys, finished=False):
     """key -> preset id chosen when the file was queued last ("" = the share's or default
-    preset), from the batch lines in done/, processing/ and queue/, newest batch first."""
+    preset), from the batch lines in done/, processing/ and queue/, newest batch first.
+    finished: for an encode that is done, so look into done/ first."""
     left, found = set(keys), {}
-    for d in (QUEUE_DIR, PROC_DIR, DONE_DIR):
+    for d in (DONE_DIR, PROC_DIR, QUEUE_DIR) if finished else (QUEUE_DIR, PROC_DIR, DONE_DIR):
         for f in sorted(d.glob("*.txt"), reverse=True) if d.exists() else []:
             for _, key, preset in read_batch(f):
                 if key in left:
@@ -1118,35 +1119,45 @@ def codec_tags(cfg=None):
     return tags
 
 
-def encode_quality(key):
-    """Quality of the finished encode of key ("rf20", "avg2000"), or None. encode.sh records it
+_ENCODE_LOG = [None, []]                        # [(mtime, size) of encodes.tsv, its lines split at the tabs]
+
+
+def encode_log():
+    """[[date, key, preset id, quality]] of the finished encodes, oldest first (logs/encodes.tsv,
+    read again only when it changes). Shared: never change it."""
+    try:
+        st = ENCODES_FILE.stat()
+    except OSError:
+        return []
+    if _ENCODE_LOG[0] != (st.st_mtime_ns, st.st_size):
+        lines = (line.split("\t") for line in ENCODES_FILE.read_text(encoding="utf-8").splitlines())
+        _ENCODE_LOG[:] = [(st.st_mtime_ns, st.st_size), [(p + [""])[:4] for p in lines if len(p) >= 3]]
+    return _ENCODE_LOG[1]
+
+
+def encode_qualities(keys):
+    """{key: quality} of the finished encodes ("rf20", "avg2000", or None). encode.sh records it
     in encodes.tsv; for older encodes the preset is looked up: the one chosen when queueing
     (latest batch with the key), the share's, the default."""
-    if ENCODES_FILE.exists():
-        found = None
-        for line in ENCODES_FILE.read_text(encoding="utf-8").splitlines():
-            parts = line.split("\t")
-            if len(parts) >= 4 and parts[1] == key and parts[3]:
-                found = parts[3]
-        if found:
-            return found
-    preset_id = None
-    for d in (DONE_DIR, PROC_DIR, QUEUE_DIR):
-        for f in sorted(d.glob("*.txt"), reverse=True) if d.exists() else []:
-            for _, k, p in read_batch(f):
-                if k == key:
-                    preset_id = p
-                    break
-            if preset_id is not None:
-                break
-        if preset_id is not None:
-            break
-    if not preset_id:
-        preset_id = CONFIG.get(f"SHARE_{key.split('/', 1)[0][5:]}_PRESET") or CONFIG.get("DEFAULT_PRESET")
-    try:
-        return presets.quality_tag(presets.load(preset_id)) if preset_id else None
-    except Exception:
-        return None
+    wanted = set(keys)
+    found = {key: quality for _, key, _, quality in encode_log() if key in wanted and quality}
+    left = [k for k in wanted if k not in found]
+    chosen, tags = last_presets(left, finished=True) if left else {}, {}
+    for key in left:
+        preset_id = (chosen.get(key) or CONFIG.get(f"SHARE_{key.split('/', 1)[0][5:]}_PRESET")
+                     or CONFIG.get("DEFAULT_PRESET"))
+        if preset_id not in tags:
+            try:
+                tags[preset_id] = presets.quality_tag(presets.load(preset_id)) if preset_id else None
+            except Exception:
+                tags[preset_id] = None
+        found[key] = tags[preset_id]
+    return found
+
+
+def encode_quality(key):
+    """encode_qualities() of one file."""
+    return encode_qualities([key])[key]
 
 
 def suggest_name(original_name, encoded_name, codec=None, quality=None, cfg=None, tracks=None):
@@ -1239,13 +1250,14 @@ def lang_name(code):
 
 def probe_tracks(path):
     """Audio and subtitle tracks of a video for its language tag: {"audio": [{"lang",
-    "title", "commentary"}], "subs": [lang], "error"}. Commentary and audio description
-    (disposition or title) don't count as a language of the video."""
-    tracks = {"audio": [], "subs": [], "error": None}
+    "title", "commentary"}], "subs": [lang], "error"}, plus "video_codec", "width" and "height" of
+    its first video track. Commentary and audio description (disposition or title) don't count as
+    a language of the video."""
+    tracks = {"audio": [], "subs": [], "error": None, "video_codec": None, "width": None, "height": None}
     try:
         out = subprocess.run(
             [FFPROBE, "-v", "error", "-show_entries",
-             "stream=codec_type:stream_tags=language,title:stream_disposition=comment,visual_impaired",
+             "stream=codec_type,codec_name,width,height:stream_tags=language,title:stream_disposition=comment,visual_impaired",
              "-of", "json", str(path)], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:
         tracks["error"] = str(e)
@@ -1262,6 +1274,8 @@ def probe_tracks(path):
                 disp.get("comment") or disp.get("visual_impaired") or COMMENTARY_RE.search(title))})
         elif st.get("codec_type") == "subtitle" and lang:
             tracks["subs"].append(lang)
+        elif st.get("codec_type") == "video" and not tracks["video_codec"]:
+            tracks.update(video_codec=st.get("codec_name"), width=st.get("width"), height=st.get("height"))
     return tracks
 
 

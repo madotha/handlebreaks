@@ -1,0 +1,68 @@
+{# The Replace panel (static/replacepanel.js), Files and Status pages: one original (sheet on phones), a few, or
+   hundreds by folder; afterwards the progress of the replaces it started. #}
+{% from "_side_panel.html" import side_panel %}
+{% from "_info.html" import info %}
+{% from "_icons.html" import icon %}
+{% call(part) side_panel('replace-panel', 'Replace originals', size='md', wide_toggle='text', head=True) %}
+{% if part == 'head' %}
+  <span class="rpl-nav" data-rpl-nav hidden><button type="button" class="icon-btn" data-rpl-prev aria-label="Previous file" data-tip="Previous file of the list">{{ icon('chevron-up') }}</button>
+    <button type="button" class="icon-btn" data-rpl-next aria-label="Next file" data-tip="Next file of the list">{{ icon('chevron') }}</button></span>
+{% elif part == 'body' %}
+  <div class="rpl-one-file" data-rpl-file hidden><span class="rr-where"></span><strong></strong></div>
+  <div class="rpl-top">
+    <section class="hero rpl-hero" data-rpl-hero>
+      <p class="hero-label" data-rpl-label>Replacing saves</p>
+      <p class="hero-pct"><strong data-rpl-number>–</strong><span class="unit" data-rpl-unit></span></p>
+      <span class="meter" data-rpl-meter hidden><span style="width: 0"></span></span>
+      <p class="hero-overall" data-rpl-sub>&nbsp;</p>
+    </section>
+    <div class="rpl-about" data-rpl-about>
+      <p class="rpl-count" data-rpl-count aria-live="polite"></p>
+      <p class="muted small" data-rpl-left-line hidden><span></span> <button type="button" class="link-btn" data-rpl-left-toggle aria-expanded="false"></button></p>
+      <p class="muted small rpl-names" data-rpl-names><span class="meter" aria-hidden="true"><span style="width: 0"></span></span><span data-rpl-names-text></span></p>
+      <p class="small rpl-unread" data-rpl-unread hidden><span></span> <button type="button" class="link-btn" data-rpl-unread-show>Show</button></p>
+    </div>
+  </div>
+  <div class="rpl-left" data-rpl-left hidden></div>
+  <div data-rpl-one hidden>
+    <dl class="rpl-facts" data-rpl-facts></dl>
+    <div class="field">
+      <div class="head-line"><label for="rpl-name">New file name</label>{% call info("New file name", "Replacing-Originals") %}
+        <p>Suggested from the original name, with its codec tag changed to the encode's codec (<a href="{{ url_for('settings', section='replace') }}">settings</a>). The extension follows the encoded container.</p>
+        <p>With Plex connected: the same name makes Plex analyze the item again, a new name makes it scan the folder and pick up the new file.</p>
+        <p>Subtitle files named after the original (<code>.srt</code>, <code>.ass</code>, <code>.de.forced.srt</code> …) get the new name too, so they still belong to the video.</p>
+      {% endcall %}</div>
+      <div class="rr-field" data-rpl-one-field><textarea id="rpl-name" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="rpl-name-problem rpl-name-hint"></textarea><span></span></div>
+      <p class="rr-problem" id="rpl-name-problem" data-rpl-one-problem role="alert" hidden></p>
+      <p class="hint" id="rpl-name-hint" data-rpl-one-hint></p>
+      <p class="hint" data-rpl-one-langs hidden></p>
+    </div>
+  </div>
+  <div class="rpl-tools" data-rpl-tools hidden>
+    <div class="view-tabs" role="group" aria-label="Show">
+      {%- for id, label, short in [('all', 'All', 'All'), ('problem', 'Need a change', 'Change'), ('edited', 'Edited', 'Edited'), ('out', 'Left out', 'Out')] %}
+      <button type="button" data-rpl-tab="{{ id }}"{% if id == 'all' %} aria-current="true"{% endif %}><span class="tab-long">{{ label }}</span><span class="tab-short">{{ short }}</span> <span class="tab-count">0</span></button>
+      {%- endfor %}
+    </div>
+    <input type="search" data-rpl-search placeholder="Search these files" aria-label="Search these files">
+    <button type="button" class="secondary" data-rpl-jump>Jump to the next problem</button>
+  </div>
+  <div class="rpl-list" data-rpl-list></div>
+  <div data-rpl-progress hidden>
+    <dl class="rpl-facts" data-rpl-stages></dl>
+    <h3 class="rpl-failed-title" data-rpl-failed-title hidden></h3>
+    <ul class="rpl-failed" data-rpl-failed></ul>
+    <p class="muted small" data-rpl-slow hidden>The worker hasn't picked up the files yet. Is it running? See the Status page.</p>
+    <p class="muted small" data-rpl-note>You can close this panel. The bar at the top of the page keeps counting, and a notification tells you when it is done.</p>
+  </div>
+{% else %}
+  <label class="check rpl-keep" data-rpl-keep-row><input type="checkbox" data-rpl-keep {% if keep_originals %}checked{% endif %}> <span><span data-rpl-keep-text>Keep the originals</span> <span class="rpl-keep-where">in <code>.replaced/</code> in the output folder</span> {% if keep_originals %}(recommended){% else %}(off by default, see <a href="{{ url_for('settings', section='replace') }}">settings</a>){% endif %}</span></label>
+  <p class="rpl-msg" data-rpl-msg role="status" hidden><span></span> <button type="button" class="link-btn" data-rpl-again hidden>Read the list again</button></p>
+  <button type="button" data-rpl-ok>Replace</button>
+  <button type="button" class="secondary rpl-cancel-waiting" data-rpl-cancel-waiting hidden></button>
+  <button type="button" class="secondary" data-rpl-failed-open hidden></button>
+  <button type="button" class="secondary" data-rpl-rest hidden></button>
+  <button type="button" class="secondary" data-panel-close data-rpl-close>Cancel</button>
+{% endif %}
+{% endcall %}
+<script type="application/json" id="replace-urls">{{ {'list': url_for('replace_list'), 'progress': url_for('replace_progress_json'), 'cancel': url_for('replace_cancel'), 'csrf': csrf_token()}|tojson }}</script>

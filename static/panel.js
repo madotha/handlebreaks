@@ -33,7 +33,8 @@
     if (!dlg.dataset.baseSize) dlg.dataset.baseSize = dlg.dataset.size || "sm";
     dlg.dataset.size = size;
     const wide = dlg.querySelector("[data-panel-wide]");
-    if (wide) wide.setAttribute("aria-pressed", String(size === "full"));
+    if (wide && wide.dataset.narrow) wide.textContent = size === "full" ? wide.dataset.narrow : wide.dataset.wide;
+    else if (wide) wide.setAttribute("aria-pressed", String(size === "full"));
   }
 
   function setup(dlg) {

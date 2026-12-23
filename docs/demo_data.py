@@ -68,6 +68,12 @@ for key, info in infos.items():
     if info["status"] == "waiting":
         with open(out / key.rsplit("/", 1)[-1], "wb") as f:
             f.truncate(int(info["size"] * 0.42))
+        # and its original in the library: the Replace panel looks whether it is still there
+        share, rel = key.split("/", 1)
+        original = Path(enc.first_existing(enc.ROOT_CANDIDATES[share])) / rel
+        original.parent.mkdir(parents=True, exist_ok=True)
+        with open(original, "wb") as f:
+            f.truncate(info["size"])
 logs = enc.DATA_DIR / "logs"
 logs.mkdir(exist_ok=True)
 current = next(k for k in infos if k.startswith("share1/Sintel "))

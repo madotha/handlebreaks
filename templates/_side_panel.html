@@ -4,13 +4,16 @@
         {% if part == 'body' %}…{% else %}<button>Move and replace</button> <button class="secondary" data-panel-close>Cancel</button>{% endif %}
       {% endcall %}
     size: sm 420 px (default), md 560 px, full = the whole width; wide_toggle adds a button that
-    switches between the size and the whole width; phone='full' fills the screen on phones.
+    switches between the size and the whole width ('text': with words instead of an icon);
+    phone='full' fills the screen on phones; head=True asks for part 'head': buttons in the title row.
     foot=False leaves the button row out. -#}
 {% from "_icons.html" import icon %}
-{% macro side_panel(id, title, size='sm', phone='sheet', wide_toggle=False, foot=True) -%}
+{% macro side_panel(id, title, size='sm', phone='sheet', wide_toggle=False, foot=True, head=False) -%}
 <dialog class="side-panel" id="{{ id }}" data-size="{{ size }}" data-phone="{{ phone }}" aria-labelledby="{{ id }}-title">
   <header class="sp-head"><h2 id="{{ id }}-title" data-panel-title>{{ title }}</h2>
-    {%- if wide_toggle %}<button type="button" class="icon-btn icon-lg" data-panel-wide aria-pressed="false" aria-label="Full width" data-tip="Full width">{{ icon('expand') }}</button>{% endif %}
+    {%- if head %}{{ caller('head') }}{% endif %}
+    {%- if wide_toggle == 'text' %}<button type="button" class="secondary sp-wide" data-panel-wide data-wide="Full width" data-narrow="Narrow panel">Full width</button>
+    {%- elif wide_toggle %}<button type="button" class="icon-btn icon-lg" data-panel-wide aria-pressed="false" aria-label="Full width" data-tip="Full width">{{ icon('expand') }}</button>{% endif %}
     <button type="button" class="icon-btn icon-lg" data-panel-close aria-label="Close" data-tip="Close">{{ icon('close') }}</button></header>
   <div class="sp-body" data-panel-body>{{ caller('body') }}</div>
   {%- if foot %}<footer class="sp-foot">{{ caller('foot') }}</footer>{% endif %}

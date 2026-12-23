@@ -191,13 +191,13 @@
 
   /* ─── Tabs: property sheet tabs ─── */
   & .view-tabs, & .editor-tabs { align-items: flex-end; padding: 0; border-radius: 0; background: var(--face); box-shadow: inset 0 -1px var(--hilite); gap: 2px; }
-  & .view-tabs a, & .editor-tabs button { color: #000; border: 0; border-radius: 3px 3px 0 0; margin: 4px 0 0; background: var(--face);
+  & .view-tabs :is(a, button), & .editor-tabs button { color: #000; border: 0; border-radius: 3px 3px 0 0; margin: 4px 0 0; background: var(--face);
     box-shadow: inset 1px 1px var(--hilite), inset -1px 0 var(--dark), inset -2px 0 var(--shade); font-weight: 400; }
-  & .view-tabs a:hover, & .editor-tabs button:hover:not(:disabled) { color: #000; background: var(--face); }
-  & .view-tabs a[aria-current], & .editor-tabs button.active { margin-top: 0; min-height: calc(2.125rem + 4px); font-weight: 700; position: relative; z-index: 1;
+  & .view-tabs :is(a, button):hover, & .editor-tabs button:hover:not(:disabled) { color: #000; background: var(--face); }
+  & .view-tabs :is(a, button)[aria-current], & .editor-tabs button.active { margin-top: 0; min-height: calc(2.125rem + 4px); font-weight: 700; position: relative; z-index: 1;
     box-shadow: inset 1px 1px var(--hilite), inset -1px 0 var(--dark), inset -2px 0 var(--shade); }
   & .editor-tabs button.active .i { color: var(--navy); }
-  & .view-tabs a[aria-current] .tab-count { background: var(--navy); color: #fff; }
+  & .view-tabs :is(a, button)[aria-current] .tab-count { background: var(--navy); color: #fff; }
 
   /* ─── Status: the running encode in dark text on the theme's own surface, bars like everywhere ─── */
   & .hero { --h-text: var(--text); --h-line: #808080; --focus: #000; border: 1px solid var(--shade); border-radius: 0; }
@@ -257,6 +257,8 @@
   & .sp-head { margin: 3px 3px 0; padding: calc(.3rem + env(safe-area-inset-top)) .4rem .3rem .6rem; background: var(--title); color: #fff; }
   & .side-panel .sp-head h2 { font-size: .9375rem; }
   & .sp-head .icon-btn { width: 1.6rem; height: 1.45rem; min-height: 0; font-size: .95rem; color: #000; }
+  & .rpl-nav .icon-btn, & .rpl-nav .icon-btn:hover:not(:disabled) { color: #fff; background: none; box-shadow: none; }
+  & .rpl-nav .icon-btn:disabled { opacity: .55; }
   & .sp-body { padding-top: 1rem; }
   & .sp-foot { margin: 0 3px 3px; border-top: 1px solid var(--shade); box-shadow: inset 0 1px var(--hilite); }
   /* menus roll open in steps; popovers do it with a transition */
@@ -328,7 +330,7 @@
     & .fr-list, & .files-level { margin-inline: 0; }
     & .fr-row { padding-inline: .5rem; }
     & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */
-    & .view-tabs a { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
+    & .view-tabs :is(a, button) { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
     & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
   }
 }

@@ -1,9 +1,10 @@
 // Progress bar of all ongoing replaces at the top of the Status and Files pages
 // (templates/_replace_progress.html). Polls /replace/progress: every 3 s while replaces are
-// ongoing, every 15 s otherwise, only while the page is visible. The replace dialogs call
+// ongoing, every 15 s otherwise, only while the page is visible. The Replace panel calls
 // window.ReplaceProgress.kick() when they started a job, so the bar appears at once.
 // When a replace moves on (moved, synced, checked by Plex, failed) or the wave ends, it fires a
-// "replaceprogress" event on document, so a page can refresh its lists (the Status page does).
+// "replaceprogress" event on document, so a page can refresh its lists (detail: the answer, plus
+// moved = files left a stage that changes their row, not only Plex's check).
 // Replaces the worker hasn't started yet can be cancelled here: one by one in the details
 // list, or all at once ("Cancel waiting"); POST /replace/cancel.
 (() => {
@@ -12,7 +13,7 @@
   const $ = (s) => box.querySelector(s);
   const list = $("[data-rp-list]"), toggle = $("[data-rp-toggle]"), cancelAll = $("[data-rp-cancel-all]");
   const FAST = 3000, SLOW = 15000;
-  let timer = null, busy = false, fast = false, last = null;
+  let timer = null, busy = false, fast = false, last = null, lastMoved = "";
 
   function render(p) {
     const show = p.total > 0 && (p.active || p.finished);
@@ -72,10 +73,12 @@
         fast = p.active || p.finished;
         const plex = p.plex || {};
         const sig = [p.total, p.waiting, p.moving, p.checking, p.done, p.failed, p.cancelled, plex.ok, plex.open, plex.failed].join("/");
+        const moved = [p.checking + p.done, p.done, p.failed, p.cancelled].join("/");
         if (last !== null && sig !== last && p.total) {
-          document.dispatchEvent(new CustomEvent("replaceprogress", { detail: p }));
+          document.dispatchEvent(new CustomEvent("replaceprogress", { detail: { ...p, moved: moved !== lastMoved } }));
         }
         last = sig;
+        lastMoved = moved;
       }
     } catch (e) { /* offline for a moment: try again later */ }
     busy = false;

@@ -31,6 +31,7 @@ os.environ["ENCODING_DATA_DIR"] = str(DATA)
 os.environ.pop("ENCODING_DB_FILE", None)
 sys.path.insert(0, str(APP))
 import encoding as enc  # noqa: E402  (needs ENCODING_DATA_DIR)
+import replacelist  # noqa: E402
 
 enc.apply_config(enc.load_config())
 
@@ -50,6 +51,12 @@ def movie(name):
     """A fresh "original" and its "encode"; returns (key, original, encode)."""
     return f"share1/{name}/{name}.h264.mkv", put(MOVIES / name / f"{name}.h264.mkv", "original"), \
         put(OUT / f"{name}.h264.mkv", "encode")
+
+
+def fresh_library():
+    for d in (MOVIES, OUT):
+        shutil.rmtree(d)
+        d.mkdir()
 
 
 def replace_jobs():
@@ -151,6 +158,73 @@ def deleting_stays_in_its_folder():
     link.unlink()
 
 
+# ─── The Replace panel's lists (web UI) ────────────────────────────────────────
+def panel_list(names, owner="me"):
+    """Originals with their encodes in the database, and the list the panel would open for them."""
+    fresh_library()
+    keys, infos = [], {}
+    for name in names:
+        key, original, _ = movie(name)
+        keys.append(key)
+        infos[key] = {"key": key, "size": original.stat().st_size, "mtime": 1.0, "status": "waiting", "video_codec": "h264",
+                      "width": 1, "height": 1, "duration": 1, "bitrate": 1, "probed_at": "x", "probe_error": None}
+    enc.save_files(infos)
+    encodes = replacelist.encodes(OUT)
+    return keys, replacelist.create(owner, [(k, infos[k]["size"], encodes[replacelist.stem_of(k)]) for k in keys])
+
+
+def started(result):
+    """The jobs of start(); with an error there must be none at all."""
+    waiting = list(enc.REPLACE_DIR.glob("*.json"))
+    check(len(waiting) == len(result.get("jobs", ())), f"{len(waiting)} jobs after {result}")
+    return bool(result.get("jobs"))
+
+
+def panel_replaces_all_or_nothing():
+    """One bad row stops all of them: a name on the disk, twice, invalid, files that changed or are gone."""
+    keys, made = panel_list(["A", "B"])
+    good, b, b_encode = (keys[0], "A.x265.mkv"), MOVIES / "B/B.h264.mkv", OUT / "B.h264.mkv"
+    taken = put(MOVIES / "B/Taken.mkv", "other")
+
+    def refused(name, what):
+        result = replacelist.start(made, [good, (keys[1], name)], True)
+        check(not started(result) and list(result.get("errors", {})) == [keys[1]], f"{what}: {result}")
+    refused(taken.name, "a name that is taken")
+    refused("../A/B.x265.mkv", "a path")
+    refused("B.x265.mp4", "another ending")
+    b.write_text("a newer original")
+    refused("B.x265.mkv", "an original that changed")
+    b.unlink()
+    refused("B.x265.mkv", "an original that is gone")
+    b.write_text("original")
+    b_encode.write_text("another encode")
+    refused("B.x265.mkv", "an encode that changed")
+    b_encode.unlink()
+    refused("B.x265.mkv", "an encode that is gone")
+    check(started(replacelist.start(made, [good], True)), "a valid file was refused")
+    check("jobs" not in replacelist.start(made, [good], True), "started twice")
+    replace_jobs()
+    check((MOVIES / "A/A.x265.mkv").read_text() == "encode" and taken.read_text() == "other", "the wrong file moved")
+
+
+def panel_list_stays_its_own():
+    """A list works only for its session and its files, and not for an encode of another file."""
+    keys, made = panel_list(["Mine", "Other"], owner="me")
+    check(replacelist.get(made.id, "me") is made, "the list isn't there")
+    check(not replacelist.get(made.id, "you") and not replacelist.get(made.id, None), "another session got the list")
+    made = replacelist.create("me", [(keys[0], 8, replacelist.encodes(OUT)["mine.h264"])])
+    check(not started(replacelist.start(made, [(keys[1], "Other.x265.mkv")], True)), "a file outside the list was accepted")
+    put(MOVIES / "Twin/Mine.h264.mkv", "original")          # the same name elsewhere; the encode was made from "Mine"
+    (DATA / "logs").mkdir(exist_ok=True)
+    put(enc.ENCODES_FILE, f"2026-01-01 10:00\t{keys[0]}\tp\trf20\n")
+    twin = "share1/Twin/Mine.h264.mkv"
+    enc.save_files({k: {"key": k, "size": 8, "mtime": 1.0, "status": "waiting", "video_codec": "h264", "width": 1, "height": 1,
+                        "duration": 1, "bitrate": 1, "probed_at": "x", "probe_error": None} for k in (keys[0], twin)})
+    made = replacelist.create("me", [(twin, 8, replacelist.encodes(OUT)["mine.h264"])])
+    check(not started(replacelist.start(made, [(twin, "Mine.x265.mkv")], True)), "another file's encode was accepted")
+    enc.ENCODES_FILE.unlink()
+
+
 # ─── Queue and worker (real encodes) ───────────────────────────────────────────
 def clip(path, seconds, size="320x240"):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -171,12 +245,6 @@ def scan():
     state = enc.load_state()
     with contextlib.redirect_stdout(io.StringIO()):
         enc.scan(state)
-
-
-def fresh_library():
-    for d in (MOVIES, OUT):
-        shutil.rmtree(d)
-        d.mkdir()
 
 
 def queue_runs():
@@ -230,7 +298,8 @@ def stopping_requeues():
 
 
 TESTS = [replace_never_overwrites, replace_rolls_back, replace_stays_in_the_share, deleting_stays_in_its_folder,
-         replace_new_name, replace_same_name, cancelled_replace_moves_nothing, stopping_requeues, queue_runs]
+         replace_new_name, replace_same_name, cancelled_replace_moves_nothing, panel_replaces_all_or_nothing,
+         panel_list_stays_its_own, stopping_requeues, queue_runs]
 
 
 def main():

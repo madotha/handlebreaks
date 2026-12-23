@@ -264,12 +264,10 @@
   {% if scan_state.error %}<p class="flash error">{{ scan_state.error }}</p>{% endif %}
 </section>
 
-{% include "_replace_dialog.html" %}
-{% include "_bulk_replace_dialog.html" %}
+{% include "_replace_panel.html" %}
 {% set delete_json = true %}{% include "_delete_encode_dialog.html" %}
 <script src="{{ url_for('static', filename='replaceprogress.js') }}"></script>
-<script src="{{ url_for('static', filename='replace.js') }}"></script>
-<script src="{{ url_for('static', filename='bulkreplace.js') }}"></script>
+<script src="{{ url_for('static', filename='replacepanel.js') }}"></script>
 <script src="{{ url_for('static', filename='deleteencode.js') }}"></script>
 <script src="{{ url_for('static', filename='rangeselect.js') }}"></script>
 <script src="{{ url_for('static', filename='columns.js') }}"></script>

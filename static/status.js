@@ -346,17 +346,17 @@
     });
     rows.addEventListener("dragend", endDrag);
 
-    // "Replace all finished…" and "Replace selected…" in the Awaiting review tab (static/bulkreplace.js)
+    // "Replace all finished…" and "Replace selected…" in the Awaiting review tab (static/replacepanel.js)
     const replaceAll = q("[data-bulk-replace-all]"), replaceSelected = q("[data-bulk-replace-selected]");
     if (replaceAll) replaceAll.addEventListener("click", () => {
       const all = new FormData();
       all.append("all", "1");
-      window.BulkReplace.open(all, bulk);
+      window.ReplacePanel.open(all, bulk);
     });
     if (replaceSelected) replaceSelected.addEventListener("click", () => {
       const picked = new FormData();
       selected().forEach((k) => picked.append("key", k));
-      window.BulkReplace.open(picked, bulk);
+      window.ReplacePanel.open(picked, bulk);
     });
 
     // The result filter and the search reload the list; the page address keeps them for reloads,
@@ -727,9 +727,9 @@
   });
   history.replaceState({ statusTab: shownUrl }, "", location.href);
 
-  // "Replace…" on finished encodes (static/replace.js). The lists refresh whenever a replace
-  // moves on (event of static/replaceprogress.js), up to Plex's check, and when all are done.
-  window.ReplaceDialog.attach(document, { say, done: () => poll(true) });
+  // "Replace…" on finished encodes (static/replacepanel.js). The lists refresh when replaces start and
+  // whenever one moves on (event of static/replaceprogress.js), up to Plex's check.
+  window.ReplacePanel.attach(document, { say, done: () => poll(true) });
   document.addEventListener("replaceprogress", () => poll(true));
   const bulk = { say, done: () => { T.clearSelection(); poll(true); } };   // "Replace … selected / all finished" (initTab)
 

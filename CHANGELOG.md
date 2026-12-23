@@ -19,6 +19,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Status: a **Remove** button (×) on every waiting entry, a **Size** column in the queue, **Replace…** on finished encodes in the History, and a line above every list with what is in it.
 - Status: rows glide to their new place when they are moved, and finished or removed rows leave visibly.
 - Status: **no connection** shows next to **Live updates** when the server can't be reached.
+- **Replace…** opens a panel at the right with what replacing saves. It opens at once also for hundreds of files: names are filled in as the encodes are read and can be edited meanwhile, and only files whose name is there are replaced. From 12 files it uses the full width, from 100 it groups them by folder; tabs show what needs a change, was edited or left out, with a search and **Jump to the next problem**.
+- Replace panel: files and folders can be left out, chosen files that can't be replaced are named with the reason, and one file has buttons for the previous and next one. Afterwards it shows how the replaces go, cancels the waiting ones and opens failed ones again.
+- Before anything is replaced, the web UI also checks that no file with the new name is in the folder, that the original and the encode are still the ones shown and that the share can be reached. It refuses an encode that was made from another file with the same name, and marks encodes that ffprobe can't read.
 
 ### Changed
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
@@ -32,6 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 - Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
+- Replacing or renaming exactly 500 files at once failed without a message.
 - Files: during the first scan of a library, the page could fail to load.
 - Status: leaving the page during a live update caused an unhandled "Load failed" error in Safari.
 

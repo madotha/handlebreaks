@@ -103,14 +103,13 @@
 
   {% call(part) side_panel('folder-drawer', 'Folders', foot=False) %}{% endcall %}
   {% call(part) side_panel('filter-drawer', 'Filters', foot=False) %}{% endcall %}
-  {% include "_replace_dialog.html" %}
-  {% include "_bulk_replace_dialog.html" %}
+  {% include "_replace_panel.html" %}
   {% if rename_languages %}{% include "_rename_dialog.html" %}{% endif %}
   {% set delete_json = true %}{% include "_delete_encode_dialog.html" %}
   <script type="application/json" id="files-state">{{ state|tojson }}</script>
   <script src="{{ url_for('static', filename='replaceprogress.js') }}"></script>
-  <script src="{{ url_for('static', filename='replace.js') }}"></script>
-  <script src="{{ url_for('static', filename='bulkreplace.js') }}"></script>
+  <script src="{{ url_for('static', filename='replacepanel.js') }}"></script>
+  {% if rename_languages %}<script src="{{ url_for('static', filename='renametags.js') }}"></script>{% endif %}
   <script src="{{ url_for('static', filename='rangeselect.js') }}"></script>
   <script src="{{ url_for('static', filename='deleteencode.js') }}"></script>
   <script src="{{ url_for('static', filename='columns.js') }}"></script>

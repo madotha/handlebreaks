@@ -189,14 +189,15 @@
 
   /* ─── Tabs: property sheet tabs with an orange top edge on the current one ─── */
   & .view-tabs, & .editor-tabs { align-items: flex-end; padding: 0; border-radius: 0; background: #fff; box-shadow: inset 0 -1px #919b9c; gap: 1px; }
-  & .view-tabs a, & .editor-tabs button { color: #000; margin: 3px 0 0; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0;
-    background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5); font-weight: 400; }
-  & .view-tabs a:hover, & .editor-tabs button:hover:not(:disabled) { color: #000; background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5);
+  & .view-tabs :is(a, button), & .editor-tabs button { color: #000; margin: 3px 0 0; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5); font-weight: 400; box-shadow: none; }
+  & .view-tabs :is(a, button):hover, & .editor-tabs button:hover:not(:disabled) { color: #000; background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5);
     box-shadow: inset 0 2px #ffc83c; }
-  & .view-tabs a[aria-current], & .editor-tabs button.active { margin-top: 0; min-height: calc(2.125rem + 3px); position: relative; z-index: 1;
+  & .view-tabs :is(a, button)[aria-current], & .editor-tabs button.active { margin-top: 0; min-height: calc(2.125rem + 3px); position: relative; z-index: 1;
     background: #fcfcfe; font-weight: 700; border-top-color: #e68b2c; box-shadow: inset 0 2px #ffc83c; }
   & .editor-tabs button.active .i { color: var(--pane); }
-  & .view-tabs a[aria-current] .tab-count { background: var(--sel); color: #fff; }
+  & .rpl-tools .view-tabs { background: none; }
+  & .view-tabs :is(a, button)[aria-current] .tab-count { background: var(--sel); color: #fff; }
 
   /* ─── Status: the running encode in dark text on the theme's own surface, bars like everywhere ─── */
   & .hero { --h-text: var(--text); --h-line: #d0d0bf; --focus: #000; border: 1px solid #b9b7a6; border-radius: var(--radius); }
@@ -251,6 +252,8 @@
   & .side-panel .sp-head h2 { font-family: "Trebuchet MS", Tahoma, sans-serif; font-size: 1.0625rem; color: #fff; }
   & .sp-head .icon-btn.icon-lg { width: 1.75rem; height: 1.75rem; min-height: 0; font-size: 1rem; color: #fff; border-color: #fff; background: linear-gradient(135deg, #5c9dff, #2463e0 60%, #1b4fcf); }
   & .sp-head .icon-btn.icon-lg[data-panel-close] { background: linear-gradient(135deg, #e97a5a, #d4451f 60%, #c23a14); }
+  & .rpl-nav .icon-btn, & .rpl-nav .icon-btn:hover:not(:disabled) { color: #fff; background: none; }
+  & .rpl-nav .icon-btn:disabled { opacity: .55; }
   & .sp-body { margin: 0 3px; padding-top: 1rem; }
   & .sp-foot { margin: 0 3px 3px; border-top-color: #b9b7a6; }
   & .float-bar { border-color: var(--frame); border-radius: 6px; }
@@ -336,7 +339,7 @@
     & .fr-row { padding-inline: .5rem; }
     & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */
     & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
-    & .view-tabs a { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
+    & .view-tabs :is(a, button) { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
   }
 }
 @supports (-moz-appearance: none) {

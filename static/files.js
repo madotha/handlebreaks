@@ -361,12 +361,12 @@
       delete queueBtn.dataset.busy;
     }
   });
-  // "Replace selected…" and "Fix language tags…" (static/bulkreplace.js) get the same selection
+  // "Replace selected…" (static/replacepanel.js) and "Fix language tags…" (static/renametags.js) get the same selection
   const bulk = (dialog) => () => {
     const what = snapshot();
     dialog().open(selectionBody(), { say, done: () => { used(what); return refresh(); } });
   };
-  $("[data-bulk-replace]").addEventListener("click", bulk(() => window.BulkReplace));
+  $("[data-bulk-replace]").addEventListener("click", bulk(() => window.ReplacePanel));
   if ($("[data-bulk-rename]")) $("[data-bulk-rename]").addEventListener("click", bulk(() => window.BulkRename));
 
   // ─── Showing an address ────────────────────────────────────────────────────
@@ -946,8 +946,10 @@
     if (window.ReplaceProgress) window.ReplaceProgress.kick();
     await refresh();
   }
-  // "Replace…" (static/replace.js) has the folder scanned again when it says done; "Delete encode" (static/deleteencode.js)
-  window.ReplaceDialog.attach(content, { say, done: refresh });
+  // "Replace…" in a row (static/replacepanel.js) and "Delete encode" (static/deleteencode.js). The rows of
+  // files being replaced follow the progress bar (static/replaceprogress.js) once a file was moved, failed …
+  window.ReplacePanel.attach(content, { say, done: refresh });
+  document.addEventListener("replaceprogress", (e) => { if (e.detail.moved) refresh(); });
   window.onEncodeDeleted = (res) => {
     say(res.message, res.kind === "error" ? "error" : "ok");
     if (res.ok) refresh();
