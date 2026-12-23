@@ -1,0 +1,6 @@
+{# The active filters above the file list: a link per value that removes it. #}
+{% from "_icons.html" import icon %}
+{% for label, url in chips %}<a class="filter-chip" href="{{ url }}" aria-label="Remove filter: {{ label }}" title="Remove this filter">{{ label }}{{ icon('close') }}</a>{% endfor %}
+{% if chips|length > 1 %}<a class="chips-link" href="{{ clear_url }}">Clear all</a>{% endif %}
+{% if chips and at_defaults %}<span class="muted">Default filters</span>{% endif %}
+{% if chips and current and library_matches > folder.matches %}<a class="chips-link chips-all" href="{{ library_url }}">Show all {{ library_matches|count }} in the library</a>{% endif %}

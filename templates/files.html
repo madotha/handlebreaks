@@ -1,20 +1,30 @@
 {% extends "base.html" %}
+{#- The Files page: folder pane, file list, filters and the bar for ticked files. Its parts (_files_*.html,
+    _folder_tree.html) also come from /files/view, and static/files.js puts them in place. #}
 {% from "_icons.html" import icon %}
 {% from "_file_head.html" import file_head %}
 {% from "_info.html" import info %}
-{% from "_disk_card.html" import disk_card %}
-{% block title %}Files{% endblock %}
+{% from "_side_panel.html" import side_panel %}
+{% block title %}{{ folder.name ~ ' · ' if current }}Files{% endblock %}
+{% block body_attrs %} data-depth="{{ crumbs|length if crumbs else 0 }}"{% endblock %}
 
+{#- Phones go through the folders step by step: the title is the folder's name, with the way back above it #}
+{% block page_back %}{% if not empty %}{% set up = crumbs[-2] if crumbs|length > 1 else none %}
+      <a class="back-link" href="{{ url_for('files', folder=up[1], **link_args) if up else url_for('files', **link_args) }}" data-folder-back {% if not current %}hidden{% endif %}>{{ icon('chevron') }}<span class="visually-hidden">Back to </span><span data-back-name>{{ up[0] if up else 'Files' }}</span></a>
+{%- endif %}{% endblock %}
+{% block page_title %}{% if empty %}Files{% else %}<span class="wide-only">Files</span><span class="phone-only" data-phone-title>{{ folder.name|wbr if current else 'Files' }}</span>{% endif %}{% endblock %}
 {% block page_info %}{% call info("Files", "Web-UI#files") %}
-    <ul><li>Tick files to queue them, or a folder to select all {{ 'matching ' if filtered }}files in it. Folders load when opened.</li>
-      <li>The round arrow scans a file or folder again. Hover over a button to see what it does.</li>
+    <ul><li>In the folder list the arrow shows subfolders, the box ticks the whole folder and the name shows it on the right.</li>
+      <li>A ticked folder stands for every file in it that passes the filters. Ticks stay while you move around; <strong>Review</strong> shows them all.</li>
+      <li>Queueing leaves out files of ticked folders that are optimized already. A file you tick yourself is always queued.</li>
+      <li>Shift+click or dragging over the boxes ticks several at once. The round arrow scans a file or folder again.</li>
       <li>A folder's bar shows optimized files (green), other codecs (orange) and files not read yet (gray).</li>
       <li>Files with a finished encode get a Replace… button.</li></ul>
   {% endcall %}{% endblock %}
 {% block page_actions %}
-  <form method="post" action="{{ url_for('start_scan') }}">
+  <form method="post" action="{{ url_for('start_scan') }}" class="scan-all">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}" data-next>
     <button {% if scan_state.running %}disabled{% endif %}>Scan now</button>
   </form>
 {% endblock %}
@@ -23,150 +33,88 @@
 {% include "_replace_progress.html" %}
 {% with compact=True %}{% include "_scan_progress.html" %}{% endwith %}
 
-{% if not total %}
-  <p class="empty">No data yet. Start a scan to read the library.</p>
+{% if empty %}
+  <div class="empty"><h2>No files yet</h2><p>{{ 'The first scan is running. The files appear when it is done.' if scan_state.running else 'Start a scan to read the library.' }}</p></div>
 {% else %}
-  <section class="cards files-cards">
-    <div class="card"><span class="label">Videos</span><span class="value">{{ total|count }}</span></div>
-    <div class="card"><span class="label">Total size</span><span class="value">{{ total_size|size }}</span></div>
-    <div class="card"><span class="label">Optimized (by size)</span><span class="value">{{ '%.0f'|format(optimized_share) }} %</span>
-      <span class="meter"><span class="viz-good" style="width: {{ '%.1f'|format(optimized_share) }}%"></span></span></div>
-    {{ disk_card(disk) }}
-    <div class="card"><span class="label">Last scan</span><span class="value small">{{ last_scan|localtime }}</span></div>
-  </section>
-  <p class="files-summary">{{ total|count }} videos · {{ total_size|size }} · {{ '%.0f'|format(optimized_share) }} % optimized (by size){% if disk %} · {{ disk.free|size }} free{% endif %} · scanned {{ last_scan|localtime }}</p>{# phones, instead of the cards #}
-  {% if unscanned %}<p class="flash info">Not scanned yet: {{ unscanned|join(', ') }}. <a href="{{ url_for('settings', section='library') }}">Start their first scan</a>, or scan all shares.</p>{% endif %}
+  <div data-part="numbers">{% include "_files_numbers.html" %}</div>
   {% if not ffprobe %}<p class="flash info">ffprobe isn't installed, so codec, resolution and bitrate stay empty. Install ffmpeg to get them.</p>{% endif %}
+  <p class="scan-msg page-msg" data-page-msg role="status" hidden></p>
 
-  <div class="files-layout" data-files-layout>
-  <script>{# hidden: as last chosen; without a choice below 1680 px, where the panel would squeeze the table (also in files.js) #}
-    (function () { const v = localStorage.getItem("files:filters");
-      if (matchMedia("(min-width: 721px)").matches && (v === "hidden" || (!v && innerWidth < 1680))) document.querySelector("[data-files-layout]").classList.add("fp-collapsed"); })();</script>
-  <aside class="filter-panel" id="filter-panel" data-filter-panel aria-label="Filters">
-    <form id="filter-form" class="filter-form" method="get" action="{{ url_for('files') }}" data-filter-form>
-      <input type="hidden" name="f" value="1">
-      {% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% endif %}
-      {% for k, v in sort.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{# keep the column sort #}
-      <div class="fp-head">
-        <h2>Filters</h2>
-        <button type="button" class="icon-btn" data-filter-close aria-label="Close filters" data-tip="Close">{{ icon('close') }}</button>
-      </div>
-      <fieldset class="fp-group">
-        <legend>Codec</legend>
-        {% for key, label in codec_groups.items() %}
-          <label class="fp-opt"><input type="checkbox" name="codec" value="{{ key }}" {% if key in codec %}checked{% endif %}>
-            <span class="dot dot-{{ key.split(':')[1] }}" aria-hidden="true"></span><span class="fp-label">{{ label }}</span><span class="fp-n">{{ facets.groups[key]|count }}</span></label>
-        {% endfor %}
-        {% if facets.unknown or 'unknown' in codec %}
-          <label class="fp-opt"><input type="checkbox" name="codec" value="unknown" {% if 'unknown' in codec %}checked{% endif %}>
-            <span class="dot dot-unknown" aria-hidden="true"></span><span class="fp-label">Not probed</span><span class="fp-n">{{ facets.unknown|count }}</span></label>
-        {% endif %}
-        {% set singles = facets.codecs %}
-        {% if singles %}
-          <details class="fp-more" {% if codec|reject('in', ['group:good', 'group:other', 'unknown'])|list %}open{% endif %}>
-            <summary>Single codecs <span class="muted">{{ singles|length }}</span></summary>
-            {% for c, n in singles %}
-              <label class="fp-opt"><input type="checkbox" name="codec" value="{{ c }}" {% if c in codec %}checked{% endif %}>
-                <span class="dot dot-{{ codec_class(c) }}" aria-hidden="true"></span><span class="fp-label">{{ c|codec_name }}</span><span class="fp-n">{{ n|count }}</span></label>
-            {% endfor %}
-          </details>
-        {% endif %}
-      </fieldset>
-      <fieldset class="fp-group">
-        <legend>Status</legend>
-        {% for s, label in status_labels.items() if facets.statuses.get(s) or s in status %}
-          <label class="fp-opt"><input type="checkbox" name="status" value="{{ s }}" {% if s in status %}checked{% endif %}>
-            <span class="fp-label">{{ label }}</span><span class="fp-n">{{ facets.statuses.get(s, 0)|count }}</span></label>
-        {% endfor %}
-      </fieldset>
-      <fieldset class="fp-group">
-        <legend>Added</legend>
-        <label class="fp-opt"><input type="radio" name="added" value="" {% if not added %}checked{% endif %}>
-          <span class="fp-label">Any time</span><span class="fp-n">{{ facets.added_any|count }}</span></label>
-        {% for spec, label in added_ranges %}
-          <label class="fp-opt"><input type="radio" name="added" value="{{ spec }}" {% if spec == added %}checked{% endif %}>
-            <span class="fp-label">{{ label }}</span><span class="fp-n">{{ facets.added.get(spec, 0)|count }}</span></label>
-        {% endfor %}
-        <label class="fp-opt"><input type="radio" name="added" value="custom" data-added-custom {% if added == 'custom' %}checked{% endif %}>
-          <span class="fp-label">Custom range…</span>{% if added == 'custom' %}<span class="fp-n">{{ shown|count }}</span>{% endif %}</label>
-        <div class="date-range" data-date-range {% if added != 'custom' %}hidden{% endif %}>
-          <label>From <input type="date" name="from" value="{{ date_from }}" title="Added from (this day is included)"></label>
-          <label>To <input type="date" name="to" value="{{ date_to }}" title="Added until (this day is included)"></label>
-        </div>
-        {% if added_error %}<p class="flash error">{{ added_error }}</p>{% endif %}
-        <a class="fp-edit small" href="{{ url_for('settings', section='files') }}">Edit date filters and defaults</a>
-      </fieldset>
-      <div class="fp-foot">
-        <button class="fp-apply" data-filter-apply>Show files</button>
-        <noscript><button>Filter</button></noscript>
-        {% if has_defaults and not at_defaults %}<a href="{{ url_for('files', sort='none', **place) }}" title="The filters chosen under Settings → Pages">Reset to default</a>{% endif %}
-        {% if filtered %}<a href="{{ url_for('files', f=1, **place) }}">Clear all</a>{% endif %}
-      </div>
-    </form>
-  </aside>
-  <div class="filter-backdrop" data-filter-backdrop hidden></div>
-  <div class="files-main">
-  <div class="files-toolbar">
-    <button type="button" class="secondary filter-toggle" data-filter-toggle aria-controls="filter-panel" aria-expanded="true">{{ icon('filter') }}<span>Filters</span>{% if chips %}<span class="badge">{{ chips|length }}</span>{% endif %}</button>
-    <input type="search" name="q" form="filter-form" value="{{ q }}" placeholder="Search name or folder" aria-label="Search" enterkeyhint="search">
+  <div class="files-tools" role="group" aria-label="Search and filters">
+    <button type="button" class="secondary folders-btn" data-pane-show aria-controls="folder-pane" aria-expanded="false">{{ icon('pane') }}Folders<span class="badge" data-pane-picked hidden></span></button>
+    <input type="search" name="q" form="filter-form" value="{{ q }}" placeholder="Search in {{ folder.name if current else 'the library' }}" aria-label="Search name or folder" enterkeyhint="search" autocomplete="off" data-files-search>
+    <button type="button" class="secondary filter-toggle" data-filter-toggle aria-controls="filter-panel" aria-expanded="false">{{ icon('filter') }}Filters<span class="badge" data-filter-count {% if not state.filter_count %}hidden{% endif %}>{{ state.filter_count }}</span></button>
+    <label class="check sub-toggle" data-sub-box {% if not (level.total or sub) %}hidden{% endif %}><input type="checkbox" data-sub-toggle {% if sub %}checked{% endif %}> <span>Include subfolders</span></label>
+    <span class="files-count" data-part="sort">{% include "_files_sort.html" %}</span>
+    <span class="col-menu-slot" data-col-menu="files"></span>
   </div>
-  <div class="result-line">
-    {% if folder %}<nav aria-label="Folder"><a href="{{ url_for('files', f=1, **filters) }}">All folders</a>{% for name, path in crumbs %} › {% if loop.last %}<strong>{{ name }}</strong>{% else %}<a href="{{ url_for('files', f=1, folder=path, **filters) }}">{{ name }}</a>{% endif %}{% endfor %}</nav>{% endif %}
-    {% if folder_error %}<span class="flash info">{{ folder_error.message }}{% if folder_error.parent %} <a href="{{ url_for('files', f=1, folder=folder_error.parent, **filters) }}">Show the folder above</a>{% endif %}</span>{% endif %}
-    <span class="muted">{{ shown|count }} of {{ total|count }} files{% if filtered %} match{% endif %}{% if filtered and at_defaults %} (default filters){% endif %}</span>
-    {% for label, url in chips %}<a class="filter-chip" href="{{ url }}" aria-label="Remove filter: {{ label }}" title="Remove this filter">{{ label }}<span aria-hidden="true">×</span></a>{% endfor %}
-    {% if chips|length > 1 %}<a class="small" href="{{ url_for('files', f=1, **place) }}">Clear all</a>{% endif %}
+  <div class="fold filter-fold" data-filter-fold><section class="filter-panel" id="filter-panel" aria-label="Filters">
+    <form id="filter-form" class="filter-form" method="get" action="{{ url_for('files') }}" data-part="filters" data-filter-form>{% include "_files_filters.html" %}</form>
+  </section></div>
+  <div class="filter-chips" data-part="chips">{% include "_files_chips.html" %}</div>
+  <table class="col-def" data-resizable="files" hidden>{{ file_head(sort_links) }}</table>{# columns of the Columns menu, also while no file is listed #}
+
+  <div class="files-panes" data-files-panes>
+    <script>{# as this browser left it: before the first paint, so nothing jumps #}
+      (function (p) { try { const w = parseInt(localStorage.getItem("files:pane-width"), 10);
+          if (w) p.style.setProperty("--pane-w", w + "px");
+          if (localStorage.getItem("files:pane") === "hidden") p.classList.add("no-pane");
+          if (localStorage.getItem("files:filters") === "shown" && matchMedia("(min-width: 721px)").matches) document.querySelector("[data-filter-fold]").classList.add("open");
+        } catch (e) { /* storage blocked */ } })(document.currentScript.parentElement);</script>
+    <aside class="folder-pane" id="folder-pane" aria-label="Folders" data-folder-pane>
+      <div class="pane-inner" data-pane-inner>
+        <div class="pane-head"><h2>Folders<span class="pane-what" data-pane-what> · {{ 'matches' if filters else 'optimized' }}</span></h2>
+          <button type="button" class="icon-btn" data-pane-hide aria-label="Hide the folder list" data-tip="Hide the folder list">{{ icon('chevron') }}</button></div>
+        <div class="folder-tree" role="tree" aria-label="Folders" aria-multiselectable="true" data-part="tree" data-tree>{% with level=tree %}{% include "_folder_tree.html" %}{% endwith %}</div>
+        <p class="pane-hint">Arrow: subfolders. Box: tick the whole folder. Name: show it.</p>
+      </div>
+    </aside>
+    <div class="pane-split" data-pane-split role="separator" tabindex="0" aria-orientation="vertical" aria-controls="folder-pane" aria-label="Width of the folder list" title="Drag to change the width · double-click: normal width"></div>
+    <div class="files-main" data-files-main>
+      <p class="flash info" data-missing {% if not missing %}hidden{% endif %}>{{ missing.message if missing }}</p>
+      <div data-part="content" data-content>{% include "_files_content.html" %}</div>
+    </div>
   </div>
-  <form id="queue-form" method="post" action="{{ url_for('queue') }}" data-folder-url="{{ url_for('files_folder') }}" data-folder-query="{{ folder_query }}" data-version="{{ folder_version }}" data-root="{{ folder }}">
+
+  {# The bar for ticked files and folders. They are kept in static/files.js (also ticks that aren't on
+     the page now), which sends them with the filters. #}
+  <form id="queue-form" class="float-bar files-bar" method="post" action="{{ url_for('queue') }}" aria-label="Ticked files" hidden>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" value="{{ request.full_path }}">
-    {% for k, v in filters.items() %}{% for item in (v if v is not string else [v]) %}<input type="hidden" name="{{ k }}" value="{{ item }}">{% endfor %}{% endfor %}
-    <div class="action-bar">
-      <div class="sel-actions" data-sel-actions>{# phones: a bar above the tab bar, only while something is selected #}
-        <span class="selected-count"><strong data-selected-count>0</strong> selected</span>
-        <label class="inline">Preset
-          <select name="preset" aria-label="Preset for this queue" data-share-presets="{{ share_presets_json() }}">
-            <option value="" data-share-preset>Share's preset</option>
-            {% for pid, name in preset_list %}<option value="{{ pid }}">{{ name }}</option>{% endfor %}
-          </select>
-        </label>
-        <button data-queue-button>Queue for encoding</button>
-        <button type="button" class="secondary" data-bulk-replace disabled title="Replace the originals of the selected files that have a finished encode">Replace selected…</button>
-        {% if rename_languages %}<button type="button" class="secondary" data-bulk-rename disabled title="Set the language tag of the selected files from their audio tracks">Fix language tags…</button>{% endif %}
-      </div>
-      <nav class="sort-bar" aria-label="Sort the list">
-        <span class="muted small">Sort by</span>
-        {% for field, label in [('name', 'File'), ('codec', 'Codec'), ('resolution', 'Resolution'), ('bitrate', 'Bitrate'), ('duration', 'Duration'), ('size', 'Size'), ('added', 'Added'), ('status', 'Status')] %}
-          <a class="sort-chip{{ ' active' if sort_links[field][1] }}" href="{{ sort_links[field][0] }}"
-             aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(sort_links[field][1], 'none') }}"
-             title="Sort by {{ label|lower }}: ascending → descending → off">{{ label }}{% if sort_links[field][1] %} {{ sort_links[field][1] }}{% endif %}</a>
-        {% endfor %}
-        <span class="muted small">{% if sort %}· folders follow size and status, files every column{% else %}· by name{% endif %}</span>
-        <span class="col-menu-slot wide-only" data-col-menu="files"></span>
-        <button type="button" class="icon-btn collapse-all" data-collapse-all disabled aria-label="Collapse all folders" data-tip="Collapse all folders">{{ icon('collapse') }}</button>
-      </nav>
-      <span class="col-menu-slot phone-only" data-col-menu="files"></span>{# phones: the sort bar scrolls sideways and would cut the menu off #}
-      <span class="scan-msg" data-scan-msg role="status" hidden></span>
-    </div>
-    <table class="col-def" data-resizable="files" hidden>{{ file_head(sort_links) }}</table>{# columns of the Columns menu, also before a folder with files is open #}
-    <nav class="crumb-bar" data-crumbs aria-label="Open folders" hidden></nav>{# phones: the folders scrolled past (files.js) #}
-    <div class="tree">
-      {% include "_level.html" %}
-    </div>
-    <noscript><p class="flash info">Opening folders needs JavaScript.</p></noscript>
+    <div class="sel-text" aria-live="polite"><strong data-sel-count></strong><span class="sel-sum" data-sel-sum></span></div>
+    <button type="button" class="secondary sel-review" data-review-toggle aria-expanded="false" aria-controls="files-review">{{ icon('chevron-up') }}Review</button>
+    <select name="preset" aria-label="Preset for this queue" data-share-presets="{{ share_presets_json() }}">
+      <option value="" data-share-preset>Share's preset</option>
+      {% for pid, name in preset_list %}<option value="{{ pid }}">{{ name }}</option>{% endfor %}
+    </select>
+    <button data-queue-button>Queue for encoding</button>
+    <button type="button" class="secondary" data-bulk-replace title="Replace the originals of the ticked files that have a finished encode"><span>Replace<span class="wide-word"> selected</span>…</span></button>
+    {% if rename_languages %}<button type="button" class="secondary" data-bulk-rename title="Set the language tag of the ticked files from their audio tracks">Fix language tags…</button>{% endif %}
+    <button type="button" class="icon-btn sel-clear" data-sel-clear aria-label="Clear the selection" data-tip="Clear the selection">{{ icon('close') }}</button>
+    <section class="review" id="files-review" role="dialog" aria-label="Selected for the next action" data-review hidden>
+      <div class="review-head"><h2>Selected for the next action</h2><span class="muted" data-review-total></span>
+        <button type="button" class="icon-btn" data-review-close aria-label="Close">{{ icon('close') }}</button></div>
+      <ul data-review-list></ul>
+      <button type="button" class="secondary" data-review-more hidden></button>
+      <label class="check review-optimized" data-optimized-box hidden><input type="checkbox" data-with-optimized> <span data-optimized-text></span></label>
+      <p class="hint" data-review-note></p>
+    </section>
   </form>
-  </div>{# .files-main #}
-  </div>{# .files-layout #}
+  <noscript><p class="flash info">Opening folders in place and ticking files needs JavaScript.</p></noscript>
+
+  {% call(part) side_panel('folder-drawer', 'Folders', foot=False) %}{% endcall %}
+  {% call(part) side_panel('filter-drawer', 'Filters', foot=False) %}{% endcall %}
   {% include "_replace_dialog.html" %}
   {% include "_bulk_replace_dialog.html" %}
   {% if rename_languages %}{% include "_rename_dialog.html" %}{% endif %}
   {% set delete_json = true %}{% include "_delete_encode_dialog.html" %}
+  <script type="application/json" id="files-state">{{ state|tojson }}</script>
   <script src="{{ url_for('static', filename='replaceprogress.js') }}"></script>
   <script src="{{ url_for('static', filename='replace.js') }}"></script>
   <script src="{{ url_for('static', filename='bulkreplace.js') }}"></script>
   <script src="{{ url_for('static', filename='rangeselect.js') }}"></script>
   <script src="{{ url_for('static', filename='deleteencode.js') }}"></script>
   <script src="{{ url_for('static', filename='columns.js') }}"></script>
-  <script src="{{ url_for('static', filename='files.js') }}" data-cancel-url="{{ url_for('replace_cancel') }}"></script>
+  <script src="{{ url_for('static', filename='rows.js') }}"></script>
+  <script src="{{ url_for('static', filename='files.js') }}" data-view-url="{{ url_for('files_view') }}" data-tree-url="{{ url_for('files_tree') }}" data-selection-url="{{ url_for('files_selection') }}" data-scan-url="{{ url_for('start_scan') }}" data-cancel-url="{{ url_for('replace_cancel') }}"></script>
 {% endif %}
 {% endblock %}

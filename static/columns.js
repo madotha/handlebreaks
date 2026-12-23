@@ -10,6 +10,8 @@
 //   Phones stack the rows and ignore the widths.
 // - Shown columns: the Columns menu (rendered into [data-col-menu="name"]) hides columns;
 //   th[data-hidden-default] are hidden until the user chooses, data-col="file" always stays.
+//   th[data-needs="900"] is hidden while the table's frame is narrower than that (px, wide screens
+//   only), also until the user chooses; the menu then offers "Choose by width" to go back to it.
 // - data-widths-from="1120": below that page width the table has fewer columns (Status), so the
 //   widths rest and the handles are hidden. "columnschange" on document: other columns are shown.
 // Everything is applied by one generated stylesheet per name, so rows and tables loaded later
@@ -39,12 +41,24 @@
     };
     g.widths = load(g.widthKey, null) || {};
     const stored = load(g.hideKey, null);
+    g.needs = Object.fromEntries(all.filter((th) => th.dataset.needs).map((th) => [th.dataset.col, Number(th.dataset.needs)]));
+    g.auto = Object.keys(g.needs).length > 0 && !stored;
     g.hidden = new Set((stored || all.filter((th) => th.hasAttribute("data-hidden-default")).map((th) => th.dataset.col))
       .filter((c) => c !== "file" && c in g.index));
     document.head.append(g.sheet);
     groups[name] = g;
     if (g.from > 721) window.matchMedia(`(min-width: ${g.from}px)`).addEventListener("change", () => render(g));
     return g;
+  }
+
+  // The columns that don't fit (data-needs), while the user hasn't chosen any
+  function autoHide(g, table) {
+    const wrap = g.auto && table.closest(".table-wrap");
+    if (!wrap || !wrap.clientWidth) return;
+    const hide = desktop.matches ? Object.keys(g.needs).filter((c) => wrap.clientWidth < g.needs[c]) : [];
+    if (hide.length === g.hidden.size && hide.every((c) => g.hidden.has(c))) return;
+    g.hidden = new Set(hide);
+    render(g);
   }
 
   // A table of the group that is shown (the Files page also has a hidden one with the column list)
@@ -76,13 +90,14 @@
       }
       const inner = [`${T} { table-layout: fixed; min-width: ${Math.ceil(sum)}px; }`,
         `${T} td.name { min-width: 0; overflow-wrap: anywhere; }`,
-        `${T} th.actions:not(.col-rest) { width: 5.2rem; }`,       // room for two buttons; only th.col-rest takes the rest
+        `${T} th.actions:not(.col-rest) { width: var(--actions-w, 5.2rem); }`,       // room for two buttons (Files: three); only th.col-rest takes the rest
         `${T} td:not(.sel):not(.check):not(.grip):not(.actions):not(.move) { overflow: hidden; text-overflow: ellipsis; }`,
         ...Object.entries(g.widths).map(([c, w]) => `${T} th[data-col="${c}"] { width: ${w}px; }`)];
       rules.push(`@media (min-width: ${g.from}px) {\n  ${inner.join("\n  ")}\n}`);
     }
     g.sheet.textContent = rules.join("\n");
     document.querySelectorAll(g.sel).forEach(checkScroll);
+    document.querySelectorAll(`[data-col-menu="${g.name}"] .col-hidden`).forEach((el) => { el.textContent = g.hidden.size ? `${g.hidden.size} hidden` : ""; });
     document.dispatchEvent(new CustomEvent("columnschange", { detail: g.name }));
   }
 
@@ -105,7 +120,14 @@
 
   // Sideways scrolling only while needed (an element that scrolls breaks the sticky header)
   const watched = new WeakSet();
-  const resizeObs = new ResizeObserver((entries) => entries.forEach((e) => checkScroll(e.target.querySelector("table") || e.target)));
+  // (in the next frame: hiding columns changes the height of the frame that is being observed)
+  const resizeObs = new ResizeObserver((entries) => requestAnimationFrame(() => entries.forEach((e) => {
+    const table = e.target.querySelector("table");
+    if (!table) return;
+    const g = groups[table.dataset.resizable];
+    if (g && g.auto) autoHide(g, table);
+    checkScroll(table);
+  })));
   function checkScroll(table) {
     const wrap = table && table.closest(".table-wrap");
     if (!wrap) return;
@@ -128,6 +150,7 @@
     });
     const wrap = table.closest(".table-wrap");
     if (wrap && !watched.has(wrap)) { watched.add(wrap); resizeObs.observe(wrap); }
+    autoHide(g, table);
     if (!g.rendered) { g.rendered = true; render(g); } else checkScroll(table);
     document.querySelectorAll(`[data-col-menu="${g.name}"]`).forEach((slot) => menu(g, slot));
   }
@@ -140,7 +163,7 @@
     summary.className = "col-menu-btn";
     summary.setAttribute("aria-label", "Columns");
     summary.dataset.tip = "Choose the columns to show, reset their widths";
-    summary.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-columns"/></svg><span>Columns</span>';
+    summary.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-columns"/></svg><span>Columns</span><span class="col-hidden"></span>';
     const panel = document.createElement("div");
     panel.className = "col-menu-panel";
     const title = document.createElement("p");
@@ -156,6 +179,7 @@
       box.disabled = c === "file";
       box.addEventListener("change", () => {
         if (box.checked) g.hidden.delete(c); else g.hidden.add(c);
+        g.auto = false;
         store(g.hideKey, [...g.hidden]);
         render(g);
       });
@@ -169,6 +193,21 @@
     resetBtn.title = "Back to the automatic column widths";
     resetBtn.addEventListener("click", () => { reset(g); details.open = false; });
     panel.append(resetBtn);
+    if (Object.keys(g.needs).length) {
+      const autoBtn = document.createElement("button");
+      autoBtn.type = "button";
+      autoBtn.className = "secondary col-menu-reset";
+      autoBtn.textContent = "Choose by width";
+      autoBtn.title = "Show as many columns as fit, less important ones only with enough room";
+      autoBtn.addEventListener("click", () => {
+        g.auto = true;
+        store(g.hideKey, null);
+        const table = shownTable(g);
+        if (table) autoHide(g, table);
+        details.open = false;
+      });
+      panel.append(autoBtn);
+    }
     details.append(summary, panel);
     slot.append(details);
     details.addEventListener("toggle", () => {            // another menu of the same table may have changed it

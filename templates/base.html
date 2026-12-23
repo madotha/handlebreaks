@@ -19,7 +19,7 @@
   {# Installed app: keeps the static files and shows a page of its own when the server is unreachable (HTTPS or localhost only) #}
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register({{ url_for('service_worker')|tojson }}).catch(function () {});</script>
 </head>
-<body class="app page-{{ request.endpoint }}">
+<body class="app page-{{ request.endpoint }}"{% block body_attrs %}{% endblock %}>
   {{ sprite() }}
   <a class="skip-link" href="#main">Skip to the content</a>
   {#- The sidebar: 248 px, below 1280 px a 72 px rail of icons (labels as tooltips, data-rail-tip),
@@ -67,9 +67,9 @@
         phones show the way back above the title; static/phone.js goes back in the history instead when
         the previous page was exactly that parent. #}
     <header class="page-top">
-      {%- if back_url %}
+      {%- block page_back %}{% if back_url %}
       <a class="back-link" href="{{ back_url }}" data-back aria-label="Back to {{ back_label }}">{{ icon('chevron') }}<span>{{ back_label }}</span></a>
-      {%- endif %}
+      {%- endif %}{% endblock %}
       <h1 class="page-title">{% block page_title %}{{ self.title() }}{% endblock %}</h1>
       <div class="page-actions">
         {% block page_info %}{% endblock %}

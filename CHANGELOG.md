@@ -11,6 +11,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files; the page of a folder has its own address that can be bookmarked.
 - Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
 - Windows, menus and notifications open and close with short animations, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
+- Files: folders in a list of their own at the left, with a resizable and hideable width; the arrow opens subfolders, the box ticks the whole folder, the name shows it on the right. It works with the arrow keys, Space and Enter. On tablets it is a drawer, on phones the folders open one after the other with a way back.
+- Files: ticks stay while you open other folders, filter, search or load more, and over a reload. **Review** lists everything ticked by folder, with what will be queued and what is left out, and removes single entries.
+- Files: **Include subfolders** lists all files below a folder; search applies while typing, and the folder list shows how many files match in each folder.
+- Files: messages for no matches (with what each filter finds on its own), unknown folders, unreachable shares and a lost connection, each with a way on.
 - Status: the running encode is one large block with its preset and the original's codec, resolution, bitrate and size. Without an encode it says why: queue empty, paused, or the worker waits.
 - Status: a **Remove** button (×) on every waiting entry, a **Size** column in the queue, **Replace…** on finished encodes in the History, and a line above every list with what is in it.
 - Status: rows glide to their new place when they are moved, and finished or removed rows leave visibly.
@@ -19,6 +23,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
 - On phones the theme button is on the **Settings** page.
+- Files: queueing a ticked folder leaves out files that are already optimized, unless **Also encode the N already optimized** in **Review** is ticked. Files you tick yourself are always queued. The API and the command line work as before.
+- Files: the numbers are one line instead of five cards, the filters a panel above the list with all codecs and statuses at a glance (**Keep open** remembers it), and the columns Duration and Added show by themselves when there is room.
+- Files: the filter for codecs that are not H.265 or AV1 is called **Not optimized** instead of **Other codecs**.
 - Status: buttons such as **Remove selected**, **Dismiss** or **Stop all** work without loading the page again. Live updates keep the scroll position, the selection, the focus, open menus and all rows loaded with **Show more**.
 - Status on tablets and phones: the result filter, sorting and the buttons for the whole list are in the **⋯** menu, the buttons for ticked entries in a bar at the bottom. On phones the running encode no longer stays pinned at the top; the ring around the Status icon shows its progress.
 - Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.

@@ -1,0 +1,14 @@
+{# The line of numbers above the file list (webui.library_numbers()). Parts drop out by the room there is (style.css). #}
+<dl class="lib-numbers{{ ' many' if numbers.disks|length > 1 }}">
+  <div><dt>videos</dt><dd>{{ numbers.videos|count }}</dd></div>
+  <div class="ln-size"><dt class="visually-hidden">size</dt><dd>{{ numbers.size|size }}</dd></div>
+  <div title="By size"><dt>optimized</dt><dd>{{ '%.0f'|format(numbers.optimized_pct) }} %</dd>
+    <dd class="meter" aria-hidden="true"><span class="viz-good" style="width: {{ '%.1f'|format(numbers.optimized_pct) }}%"></span></dd></div>
+  {% for d in numbers.disks %}
+  <div class="ln-disk{{ ' low' if d.low }}" title="{{ d.label }}: {{ d.free|size }} free of {{ d.total|size }}{% if d.low %}, almost full{% endif %}"><dt>{{ d.short if numbers.disks|length > 1 }}</dt><dd>{{ d.free|size }} <span class="ln-free">free<span class="ln-total"> of {{ d.total|size }}</span></span></dd>
+    <dd class="meter" aria-hidden="true"><span class="{{ 'viz-low' if d.low else 'viz-single' }}" style="width: {{ '%.1f'|format((d.total - d.free) / d.total * 100 if d.total else 0) }}%"></span></dd>{% if d.low %}<dd class="badge">low</dd>{% endif %}</div>
+  {% endfor %}
+  {% if numbers.disk_at %}<div class="ln-at" title="Read by the worker"><dt>free space as of</dt><dd>{{ numbers.disk_at|localtime }}</dd></div>{% endif %}
+  <div class="ln-scan"><dt>Last scan</dt><dd>{{ numbers.last_scan|localtime if numbers.last_scan else '–' }}</dd></div>
+</dl>
+{% if numbers.unscanned %}<p class="flash info">Not scanned yet: {{ numbers.unscanned|join(', ') }}. <a href="{{ url_for('settings', section='library') }}">Start their first scan</a>, or scan all shares.</p>{% endif %}

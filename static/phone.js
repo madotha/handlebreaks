@@ -58,7 +58,7 @@
   document.body.append(ind);
   let start = null, pull = 0, busy = false;
   const show = (px) => { ind.style.setProperty("--pull", px); ind.classList.toggle("ready", px >= PULL); };
-  const blocked = () => busy || document.querySelector("dialog[open]") || root.classList.contains("fp-lock");
+  const blocked = () => busy || document.querySelector("dialog[open]");
   addEventListener("touchstart", (e) => {
     start = scrollY <= 0 && e.touches.length === 1 && !blocked() ? e.touches[0].clientY : null;
     pull = 0;

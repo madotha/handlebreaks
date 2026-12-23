@@ -2,18 +2,20 @@
    "Show more folders" (/files/content?dirs=N). #}
 {% from "_icons.html" import icon %}
 {% for f in level.folders %}
+  {# The link covers the row (style.css), so a click anywhere but on the box and the button opens the folder #}
   <li class="fr-row{{ ' no-match' if not f.matches }}{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}">
     <input type="checkbox" name="folder" value="{{ f.path }}" data-count="{{ f.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ f.name }}"{% if not f.selectable %} disabled data-locked{% endif %}>
-    <a class="fr-name" href="{{ url_for('files', folder=f.path, **link_args) }}" data-folder-link="{{ f.path }}">{{ f.name|wbr }}</a>
+    <a class="fr-name" href="{{ url_for('files', folder=f.path, **link_args) }}" data-folder-link="{{ f.path }}">{{ f.name|wbr }}</a><span class="ft-picked" data-picked hidden></span>
     {% if f.offline %}<span class="ft-offline" title="This share isn't reachable at the moment">Not reachable</span>{% endif %}
     {% if f.states %}<span class="dir-counts">{% for n, label in f.states %}{{ n|count }} {{ label }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
-    <button class="icon-btn" formaction="{{ url_for('start_scan') }}" name="path" value="{{ f.path }}" data-scan-path data-files="{{ f.count }}" aria-label="Scan {{ f.name }} again" data-tip="Scan this folder again (re-reads its files with ffprobe)">{{ icon('refresh') }}</button>
+    <button type="button" class="icon-btn" value="{{ f.path }}" data-scan-path data-files="{{ f.count }}" aria-label="Scan {{ f.name }} again" data-tip="Scan this folder again (re-reads its files with ffprobe)">{{ icon('refresh') }}</button>
     {% if filters %}<span class="fr-matches">{% if f.matches %}{{ f.matches|count }} {{ 'match' if f.matches == 1 else 'matches' }} · {{ f.match_size|size }}{% else %}No match{% endif %}</span>
-    {% elif f.unscanned %}<span class="muted">Not scanned yet</span>
-    {% else %}<span class="opt-bar" aria-hidden="true">{% for part, n in [('good', f.optimized), ('other', f.other), ('unknown', f.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
-    <strong class="fr-pct">{{ f.pct }} %</strong>
+    {% elif f.unscanned %}<span class="fr-matches">Not scanned yet</span>
+    {% else %}<span class="fr-share" title="{{ f.optimized|count }} of {{ f.count|count }} optimized"><span class="opt-bar" aria-hidden="true">{% for part, n in [('good', f.optimized), ('other', f.other), ('unknown', f.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
+    <strong class="fr-pct">{{ f.pct }} %</strong></span>
     <span class="opt-count">{{ f.optimized|count }} of {{ f.count|count }} optimized</span>
     <span class="dir-size">{{ f.size|size }}</span>{% endif %}
+    <span class="fr-go" aria-hidden="true">{{ icon('chevron') }}</span>
   </li>
 {% endfor %}
 {% if more_dirs_url %}<li class="fr-more"><button type="button" class="secondary" data-more-dirs="{{ more_dirs_url }}">Show more folders <span>({{ level.shown|count }} of {{ level.total|count }})</span></button></li>{% endif %}

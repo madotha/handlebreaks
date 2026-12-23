@@ -1,0 +1,15 @@
+{# What the list on the Files page holds and how it is sorted (a menu: also for folders and phones, which have no column headers). #}
+{% from "_icons.html" import icon %}
+<span class="ff-count" data-count-text>
+  {%- if filters %}{{ folder.matches|count }} of {{ folder.count|count }} files{% if current %} <span class="ff-in">in {{ folder.name }}</span>{% endif %}
+  {%- elif sub %}{{ folder.count|count }} file{{ '' if folder.count == 1 else 's' }}
+  {%- else %}{% if level.total %}{{ level.total|count }} folder{{ '' if level.total == 1 else 's' }}{% endif %}{{ ' · ' if level.total and total_files }}{% if total_files or not level.total %}{{ total_files|count }} file{{ '' if total_files == 1 else 's' }}{% endif %}{% endif -%}
+</span>
+{% set chosen = sort.get('sort') %}
+<button type="button" class="link-btn sort-btn" popovertarget="files-sort" data-info-btn aria-haspopup="dialog">by {{ (sort_fields|selectattr(0, 'equalto', chosen)|map(attribute=1)|first|lower) if chosen else 'name' }}{% if chosen %} <span aria-hidden="true">{{ sort_links[chosen][1] }}</span><span class="visually-hidden">, {{ 'descending' if sort.dir == 'desc' else 'ascending' }}</span>{% endif %}{{ icon('chevron') }}</button>
+<div popover id="files-sort" class="info-pop menu-pop" role="dialog" aria-label="Sort">
+  <p class="menu-title">Sort by. Again: the other way round, then off.</p>
+  {% for field, label in sort_fields %}<a class="menu-item" href="{{ sort_links[field][0] }}"{% if sort_links[field][1] %} aria-current="true"{% endif %}>{{ label }}<span class="menu-end" aria-hidden="true">{{ sort_links[field][1] }}</span></a>
+  {% endfor %}
+  <p class="menu-title">Folders follow name, size, date added and status.</p>
+</div>

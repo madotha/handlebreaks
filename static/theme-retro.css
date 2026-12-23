@@ -45,7 +45,7 @@
   --dur-swap: 0ms; --ease-swap: steps(1, end); --swap-away: none;
   --dur-bar: 120ms; --ease-bar: steps(3, end); --toast-from: 1;
   --dur-panel: 180ms; --ease-panel: steps(4, end); --dur-panel-out: 0ms; --ease-panel-out: steps(1, end);
-  --panel-away: none; --panel-away-opacity: 1; --dialog-away: none;
+  --panel-away: none; --panel-away-left: none; --panel-away-opacity: 1; --dialog-away: none;
   --dur-progress: 0ms; --dur-flash: 0ms;
 }
 @keyframes menu-roll { from { clip-path: inset(0 -4px 100% 0); } to { clip-path: inset(0 -4px -4px 0); } }
@@ -112,7 +112,7 @@
   & .icon-btn.icon-lg:hover:not(:disabled) { background: var(--face); box-shadow: var(--out); }
   & .icon-btn:active:not(:disabled) { box-shadow: var(--thin-in); }
   & .icon-btn.icon-lg:active:not(:disabled) { box-shadow: var(--pressed); }
-  & .link-btn, & .info-btn, & .rp-toggle, & .rp-cancel, & .crumb-bar button { box-shadow: none; background: none; }
+  & .link-btn, & .info-btn, & .rp-toggle, & .rp-cancel { box-shadow: none; background: none; }
   & .info-btn { color: var(--navy); }
 
   /* ─── Fields: sunken white; checkboxes and radios drawn the old way ─── */
@@ -137,7 +137,6 @@
   & input[type=checkbox]:indeterminate { background-image: linear-gradient(#000, #000); background-size: 7px 2px; }
   & input[type=radio]:checked { background-image: radial-gradient(circle, #000 0 2px, transparent 2.5px); background-size: 100% 100%; }
   & :is(input[type=checkbox], input[type=radio]):is(:checked, :not(:checked)):disabled { background-color: var(--face); opacity: 1; }
-  & .filters input[type=search] { background-color: #fff; }
 
   /* ─── Messages ─── */
   & .flash { border: 1px solid var(--shade); border-radius: 0; box-shadow: inset 1px 1px var(--hilite); }
@@ -153,9 +152,9 @@
   & .toasts .toast-more:hover { background: var(--face); }
 
   /* ─── Surfaces: panels are group boxes, cards raised ─── */
-  & .panel, & .fun-fact, & .filter-panel, & .rp, & .track, & .share-card, & .settings-save { background: var(--face); border: 1px solid var(--shade);
+  & .panel, & .fun-fact, & .rp, & .track, & .share-card, & .settings-save { background: var(--face); border: 1px solid var(--shade);
     border-radius: 0; box-shadow: var(--etched); }
-  & .panel, & .fun-fact, & .filter-panel, & .rp, & .track { margin-bottom: 1.1rem; }
+  & .panel, & .fun-fact, & .rp, & .track { margin-bottom: 1.1rem; }
   & .fun-fact { border-left: 1px solid var(--shade); }
   & .card { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out); }
   & .card .label, & th, & .fun-fact-label, & .side-group, & .col-menu-title, & .range-head, & .fp-group legend { text-transform: none; letter-spacing: 0; }
@@ -226,20 +225,33 @@
   & .theme-card:has(input:checked) { box-shadow: var(--out), 0 0 0 2px var(--navy); }
   & form.dirty .settings-save { border-color: var(--shade); box-shadow: var(--out); }
 
-  /* ─── Files: a tree view with [+]/[-] boxes ─── */
-  & .tree details.dir { background: #fff; border: 0; border-radius: 0; box-shadow: var(--in); }
-  & .tree summary { border-radius: 0; }
-  & .tree summary:hover { background: #f0f0f0; }
-  & .tree summary::before { width: 9px; height: 9px; border: 1px solid var(--shade); transform: none; margin: 0;
+  /* ─── Files: the tree is a white tree view with [+]/[-] boxes ─── */
+  & .folder-pane, & .folder-view, & .filter-panel { background: var(--face); border: 1px solid var(--shade); border-radius: 0; box-shadow: var(--etched); }
+  & .pane-head h2, & .fp-group legend { color: #000; font-size: .8125rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  & .folder-tree { padding: 4px; background: #fff; box-shadow: var(--in); }
+  & .ft-row, & .ft-name { border-radius: 0; }
+  & .ft-row:hover, & .fr-row:hover { background: #f0f0f0; }
+  & .ft-toggle.icon-btn:hover:not(:disabled) { box-shadow: none; }
+  & .ft-toggle .i { display: none; }
+  & .ft-toggle.icon-btn::before { content: ""; width: 9px; height: 9px; border: 1px solid var(--shade);
     background: #fff no-repeat center url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M1 3.5h5M3.5 1v5' stroke='%23000'/%3E%3C/svg%3E"); }
-  & .tree details[open] > summary::before { transform: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M1 3.5h5' stroke='%23000'/%3E%3C/svg%3E"); }
-  & .fp-opt { border-radius: 0; }
-  & .fp-opt:has(input:checked) { background: var(--navy); color: #fff; }
-  & .fp-opt:has(input:checked) .fp-n { color: #fff; }
+  & [aria-expanded="true"] > .ft-row > .ft-toggle.icon-btn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M1 3.5h5' stroke='%23000'/%3E%3C/svg%3E"); }
+  & .ft-item[aria-current] > .ft-row > .ft-name { background: var(--navy); color: #fff; }
+  & .ft-item:focus-visible > .ft-row { outline: 1px dotted #000; outline-offset: -1px; }
+  & .pane-split::after { width: 6px; border-radius: 0; background: var(--face); box-shadow: var(--thin-out); }
+  & .pane-split:is(:hover, :focus-visible, :active)::after { background: var(--face); box-shadow: var(--out); }
+  & .files-level { padding: 2px; margin: 0 .5rem .5rem; border-top: 0; }
+  & .fr-list { margin: 0 .5rem .5rem; border: 0; background: #fff; box-shadow: var(--in); padding: 2px; }
+  & .fr-row + li, & .sk-row { border-top: 1px dotted #c0c0c0; }
+  & .fr-list + .fv-note { border-top: 0; }
+  & .ft-picked, & .ft-offline, & .sk-row > span { border-radius: 0; }
+  & .fp-keep[aria-pressed="true"] { background: var(--dither); box-shadow: var(--pressed); }
+  & .lib-numbers .meter { height: 10px; padding: 2px; }
+  & .lib-numbers .meter > span.viz-low { background: repeating-linear-gradient(90deg, #c00000 0 8px, transparent 8px 10px); }
+  & .review { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
 
   /* ─── Windows: dialogs, ⓘ panels and menus get a title bar ─── */
-  & .replace-dialog, & .side-panel, & .info-pop, & .col-menu-panel, & .multi-menu, & .float-bar { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
+  & .replace-dialog, & .side-panel, & .info-pop, & .col-menu-panel, & .float-bar { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
   & .replace-dialog { padding: 1.4rem 1.5rem; }
   & :is(.replace-dialog, .side-panel)::backdrop { background: rgb(0 0 0 / .25); }
   & .sp-head { margin: 3px 3px 0; padding: calc(.3rem + env(safe-area-inset-top)) .4rem .3rem .6rem; background: var(--title); color: #fff; }
@@ -300,7 +312,7 @@
     & main { padding-top: env(safe-area-inset-top); }
     & .page-top { margin: 0 -1rem .9rem; padding: 0 1rem; background: var(--title) top / 100% 3.375rem no-repeat; flex-wrap: wrap; }
     & .page-top .page-title { display: flex; align-items: center; height: 3.375rem; font-size: 1.1875rem; color: #fff; overflow: hidden; white-space: nowrap; }
-    & .page-top:has(> .back-link) .page-title { font-size: 1.1875rem; }
+    & .page-top:has(> .back-link:not([hidden])) .page-title { font-size: 1.1875rem; }
     & .page-top .back-link { flex-basis: auto; margin: 0 -.5rem 0 -.8rem; min-width: var(--tap); justify-content: center; color: #fff; }
     & .back-link span { display: none; }
     & .page-top .info-btn { color: #fff; }
@@ -312,8 +324,10 @@
     & .sp-head .icon-btn { width: 2.75rem; height: 2.4rem; }
     & .replace-dialog, & .side-panel { border-radius: 0; }
     & .replace-dialog > form > h2:first-of-type, & .replace-dialog > h2:first-child { margin: calc(-1.1rem + 3px) calc(-1rem + 3px) 1rem; }
-    & .page-top + *, & .sel-actions { border-radius: 0; }
-    & #queue-form.has-selection .sel-actions { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--out), var(--shadow-pop); }
+    & .folder-view { background: none; border: 0; box-shadow: none; }
+    & .fr-list, & .files-level { margin-inline: 0; }
+    & .fr-row { padding-inline: .5rem; }
+    & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */
     & .view-tabs a { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
     & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
   }

@@ -4,35 +4,30 @@
 //   take the state the first one is getting. Mouse only; on touch screens dragging scrolls.
 // A click into the cell around a box ticks it as well.
 // Works on the visible, enabled checkboxes in `td.sel` / `td.check` cells in page order, so
-// rows loaded later (folders, "Show more") need no setup. The folder checkboxes of the Files
-// page (`.dir-toggle`) form their own ranges among the folders of the same level; setting one
-// fires `change`, which files.js answers by covering the folder's content.
+// rows loaded later (folders, "Show more") need no setup. The folder boxes of the Files page
+// (name="folder", in the tree and in the list) form their own ranges among the folders of the same
+// level. Setting a range fires one `change`; the page then reads all boxes of that list.
 (() => {
   const CELL = "td.sel, td.check";
   const FILE_BOX = "td.sel > input[type=checkbox], td.check > input[type=checkbox]";
-  const BOX = FILE_BOX + ", .dir-toggle";
+  const FOLDER_BOX = "li > input[name=folder], .ft-row > input[name=folder]";
+  const BOX = FILE_BOX + ", " + FOLDER_BOX;
   const ok = (b) => !b.disabled && b.offsetParent !== null;
+  const ownBox = (li) => li.querySelector(":scope > input[name=folder], :scope > .ft-row > input[name=folder]");
   // The boxes a range can span from `box`: file rows in page order, or the folders of its level
   const members = (box) => {
-    if (box.matches(".dir-toggle")) {
-      const level = box.closest("details").parentElement;
-      return [...level.querySelectorAll(":scope > details.dir > summary .dir-toggle")].filter(ok);
-    }
+    if (box.name === "folder") return [...box.closest("li").parentElement.children].map(ownBox).filter((b) => b && ok(b));
     return [...document.querySelectorAll(FILE_BOX)].filter(ok);
   };
   const boxOf = (el) => {
-    if (el && el.matches && el.matches(".dir-toggle")) return el;
+    if (el && el.matches && el.matches(FOLDER_BOX)) return el;
     const cell = el && el.closest && el.closest(CELL);
     return cell ? cell.querySelector("input[type=checkbox]") : null;
   };
-  // The box of the row (or folder header) under the pointer, in the same kind as `like`
+  // The box of the row (or folder) under the pointer, in the same kind as `like`
   const rowBox = (el, like) => {
-    if (like.matches(".dir-toggle")) {
-      const sum = el && el.closest && el.closest("summary");
-      return sum ? sum.querySelector(":scope > .dir-toggle") : null;
-    }
-    const tr = el && el.closest && el.closest("tr");
-    return tr ? tr.querySelector(FILE_BOX) : null;
+    const row = el && el.closest && el.closest(like.name === "folder" ? "li" : "tr");
+    return row ? (like.name === "folder" ? ownBox(row) : row.querySelector(FILE_BOX)) : null;
   };
 
   // Set the boxes between a and b (inclusive) to `on`; every other box in `base` keeps its

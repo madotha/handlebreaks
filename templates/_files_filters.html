@@ -1,0 +1,41 @@
+{# Content of the filter form of the Files page. Every number: files that choice would show with the other filters. #}
+{% macro option(name, value, label, n, on, dot='', cls='') %}
+<label class="fp-opt {{ cls }}"><input type="{{ 'radio' if name == 'added' else 'checkbox' }}" name="{{ name }}" value="{{ value }}" {% if on %}checked{% endif %}>
+  <span class="fp-label">{{ label }}</span>{% if dot %}<span class="dot dot-{{ dot }}" aria-hidden="true"></span>{% endif %}{% if n is not none %}<span class="fp-n">{{ n|count }}</span>{% endif %}</label>
+{% endmacro %}
+<input type="hidden" name="f" value="1">
+{% for k, v in place.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+{% for k, v in sort.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+<div class="fp-groups">
+  <fieldset class="fp-group">
+    <legend>Codec</legend>
+    {% for key, title in [('group:other', 'Not optimized'), ('group:good', 'Optimized')] %}
+      {% if facets.groups[key] or key in codec or facets.codecs|selectattr(0, 'in', codec)|list %}{{ option('codec', key, title, facets.groups[key], key in codec, cls='fp-main') }}{% endif %}
+      {% for c, n in facets.codecs if codec_class(c) == key.split(':')[1] %}{{ option('codec', c, c|codec_name, n, c in codec, codec_class(c), 'fp-sub') }}{% endfor %}
+    {% endfor %}
+    {% if facets.unknown or 'unknown' in codec %}{{ option('codec', 'unknown', 'Not probed', facets.unknown, 'unknown' in codec, cls='fp-main') }}{% endif %}
+  </fieldset>
+  <fieldset class="fp-group">
+    <legend>Status</legend>
+    {% for s, label in status_labels.items() if facets.statuses.get(s) or s in status %}{{ option('status', s, label, facets.statuses.get(s, 0), s in status) }}{% endfor %}
+  </fieldset>
+  <fieldset class="fp-group">
+    <legend>Added</legend>
+    {{ option('added', '', 'Any time', facets.added_any, not added) }}
+    {% for spec, label in added_ranges %}{{ option('added', spec, label, facets.added.get(spec, 0), spec == added) }}{% endfor %}
+    {{ option('added', 'custom', 'Custom range', library_matches if filters.get('added') == 'custom' else none, added == 'custom') }}
+    <div class="date-range" data-date-range {% if added != 'custom' %}hidden{% endif %}>
+      <label>From <input type="date" name="from" value="{{ date_from }}" title="Added from (this day is included)"></label>
+      <label>To <input type="date" name="to" value="{{ date_to }}" title="Added until (this day is included)"></label>
+    </div>
+    {% if added_error %}<p class="flash error">{{ added_error }}</p>{% endif %}
+  </fieldset>
+</div>
+<div class="fp-foot">
+  <p class="hint">Filters apply to the whole library. <a href="{{ url_for('settings', section='files') }}">Edit date filters and defaults</a></p>
+  <button class="fp-apply" data-filter-apply>Show files</button>
+  {% if has_defaults and not at_defaults %}<a class="button" href="{{ url_for('files', sort='none', **place) }}" title="The filters chosen under Settings → Pages">Reset to default</a>{% endif %}
+  {% if filters %}<a class="button" href="{{ clear_url }}">Clear all</a>{% endif %}
+  <button type="button" class="secondary fp-keep" data-filter-keep aria-pressed="false" title="Open the filters whenever this page is opened">Keep open</button>
+  <button type="button" class="secondary fp-close" data-filter-close>Close</button>
+</div>

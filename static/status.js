@@ -3,9 +3,8 @@
 // History, Kept originals; it can be long) is only fetched again when it changed: another file is
 // encoded, the tab's count or the queue's order changed, or after an action here.
 //
-// A fetched list is compared with the rows on the page by their data-id: rows that are still there
-// stay the same elements (so focus, ticks and open menus survive) and only changed cells are
-// replaced; rows that moved glide, new ones appear and gone ones leave (static/motion.js).
+// A fetched list is compared with the rows on the page (static/rows.js): what is still there stays,
+// so focus, ticks and open menus survive; rows that moved glide, gone ones leave.
 //
 // Buttons work in place: every form[data-json] is sent in the background and answered by a message
 // (webui.answer()); without this script they are ordinary forms.
@@ -77,65 +76,12 @@
   }
 
   // ─── Messages ──────────────────────────────────────────────────────────────
-  const msg = $("[data-replace-msg]");
-  let sayTimer = null;
-  function say(text, kind) {
-    clearTimeout(sayTimer);
-    msg.hidden = !text;
-    msg.className = `scan-msg page-msg ${kind || "ok"}`;
-    if (!text) return;
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "icon-btn";
-    close.setAttribute("aria-label", "Close");
-    close.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-close"/></svg>';
-    close.addEventListener("click", () => { msg.hidden = true; });
-    const span = document.createElement("span");
-    span.textContent = text;
-    msg.replaceChildren(span, close);
-    if (!kind || kind === "ok") sayTimer = setTimeout(() => { msg.hidden = true; }, 8000);   // others stay until closed
-  }
+  const say = window.Rows.message($("[data-replace-msg]"));
 
   // Permanent deletes (Kept originals tab) ask first: how many files and how much space
-  const gb = (n) => {                              // the same units as the size filter of the pages
-    for (const unit of ["B", "KB", "MB", "GB"]) { if (n < 1024) return unit === "B" ? `${n} B` : `${n.toFixed(1)} ${unit}`; n /= 1024; }
-    return `${n.toFixed(2)} TB`;
-  };
+  const gb = window.Rows.size;
 
-  // ─── Rows ──────────────────────────────────────────────────────────────────
-  // [id, row] of the rows; a repeated data-id (never expected) gets a number
-  function withIds(trs) {
-    const seen = new Map();
-    return [...trs].map((tr) => {
-      const id = tr.dataset.id, n = (seen.get(id) || 0) + 1;
-      seen.set(id, n);
-      return [n > 1 ? `${id}#${n}` : id, tr];
-    });
-  }
-  const boxIn = (el) => el.querySelector('input[type=checkbox][name="key"]');
-
-  // Take over what changed in a row, cell by cell, so the row and its other cells stay
-  function updateRow(old, fresh) {
-    for (const a of ["class", "data-key", "data-waiting", "data-blocked"]) {
-      if (fresh.hasAttribute(a)) old.setAttribute(a, fresh.getAttribute(a)); else old.removeAttribute(a);
-    }
-    const cells = [...fresh.cells];
-    if (cells.length !== old.cells.length) { old.replaceChildren(...cells); return; }
-    cells.forEach((cell, i) => {
-      const was = old.cells[i];
-      if (was.tagName === "TD" && was.colSpan > 1) cell.colSpan = was.colSpan;
-      if (was.isEqualNode(cell)) return;
-      const a = boxIn(was), b = boxIn(cell);
-      if (a && b) b.checked = a.checked;
-      was.replaceWith(cell);
-    });
-  }
-
-  // How to find a focused control again, in its row or the one that took its place
-  const CONTROLS = ['[data-move="up"]', '[data-move="down"]', "[data-remove]", "[data-row-menu]", 'input[name="key"][type=checkbox]',
-    "[data-replace]", "[data-delete-encode]", "button", "a"];
-  const controlOf = (el) => CONTROLS.find((c) => el.matches(c)) || null;
-  const usable = (el) => el && !el.disabled && el.offsetParent !== null;
+  const boxIn = window.Rows.boxIn;
 
   // Everything that belongs to one tab's section; called again for every section swapped in.
   // Listeners sit on elements inside the section, so they go with it.
@@ -160,55 +106,10 @@
       if (cell) cell.colSpan = [...section.querySelectorAll("thead th")].filter((th) => getComputedStyle(th).display !== "none").length || 1;
     }
 
-    // Run change() while the first row in view that stays keeps its place on the screen, so rows that
-    // leave or arrive above it don't shift what is being read (style.css turns the browser's own way off)
-    function keepPlace(change, others) {
-      const inView = rows.getBoundingClientRect().top < 0
-        ? [...rows.children].find((tr) => !others.has(tr) && tr.getBoundingClientRect().top >= 0) : null;
-      const top = inView ? inView.getBoundingClientRect().top : 0;
-      change();
-      if (inView) window.scrollBy({ top: inView.getBoundingClientRect().top - top, behavior: "instant" });
-    }
-
-    // Show the rows of this HTML instead of the present ones. moved: keys the user just moved
+    // Show the rows of this HTML instead of the present ones (static/rows.js). moved: keys the user just moved
     function showRows(html, { append = false, moved = [], plain = false } = {}) {
-      const tpl = document.createElement("template");
-      tpl.innerHTML = html;
-      if (window.localizeTimes) window.localizeTimes(tpl.content);
-      const fresh = withIds(tpl.content.querySelectorAll("tr")), have = new Map(withIds(rows.children));
-      const want = new Set(fresh.map(([id]) => id));
-      const gone = append ? [] : [...have].filter(([id]) => !want.has(id)).map(([, tr]) => tr);
-      if (!append && !gone.length && fresh.length === have.size && fresh.every(([id, tr], i) => {
-        const old = rows.children[i];             // nothing changed (apart from the divider's width)
-        return have.get(id) === old && (old.isEqualNode(tr) || old.classList.contains("run-divider"));
-      })) return;
-
-      const focused = rows.contains(document.activeElement) ? document.activeElement : null;
-      const focusRow = focused && focused.closest("tr"), focusAt = focusRow ? [...rows.children].indexOf(focusRow) : 0;
-      const control = focused && controlOf(focused);
-      const movedRows = [...rows.children].filter((tr) => moved.includes(tr.dataset.key));
-
-      const change = () => keepPlace(() => {
-        gone.forEach((tr) => tr.remove());
-        let at = append ? null : rows.firstElementChild;
-        fresh.forEach(([id, tr]) => {
-          const old = have.get(id);
-          if (old) updateRow(old, tr);
-          if (append) { if (!old) rows.append(tr); return; }
-          const el = old || tr;
-          if (el === at) at = at.nextElementSibling; else rows.insertBefore(el, at);
-        });
-        fitDivider();
-      }, new Set([...gone, ...movedRows]));
-      if (plain) change(); else window.Motion.move(rows, change, { leaving: gone, moved: movedRows });
-
-      if (focused && document.activeElement !== focused) {      // moving an element drops its focus
-        let el = usable(focused) && focused.isConnected ? focused : control && focusRow.isConnected ? focusRow.querySelector(control) : null;
-        for (let i = Math.min(focusAt, rows.children.length - 1); !usable(el) && control && i >= 0; i--) el = rows.children[i].querySelector(control);
-        if (!usable(el)) el = currentTab;
-        if (el) el.focus({ preventScroll: true });
-      }
-      if (focusRow && focusRow.isConnected && movedRows.includes(focusRow)) focusRow.scrollIntoView({ block: "nearest", behavior: "instant" });
+      window.Rows.show(rows, html, { append, plain, after: fitDivider, focusElse: currentTab, moved: (tr) => moved.includes(tr.dataset.key),
+        same: (tr) => tr.classList.contains("run-divider") });      // (its width differs)
     }
 
     // Requests for the list run one after the other; a changed filter makes the ones before it void
