@@ -38,7 +38,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Status: buttons such as **Remove selected**, **Dismiss** or **Stop all** work without loading the page again. Live updates keep the scroll position, the selection, the focus, open menus and all rows loaded with **Show more**.
 - Status on tablets and phones: the result filter, sorting and the buttons for the whole list are in the **⋯** menu, the buttons for ticked entries in a bar at the bottom. On phones the running encode no longer stays pinned at the top; the ring around the Status icon shows its progress.
 - Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
-
 - API: `POST /replace` makes the same checks as the panel before it starts anything, except whether ffprobe can read the encode: it now refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, a file with the new name is in the folder, or the encode was made from another file with the same name.
 
 ### Fixed
