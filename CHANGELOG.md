@@ -10,7 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 - The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files; the page of a folder has its own address that can be bookmarked.
 - Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
-- Windows, menus and notifications open and close with short animations, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
+- Windows, menus and notifications open and close with short animations, each theme in its own style. In Modern the marker of tabs and switches flows to the chosen one, and pressed buttons, moved rows and folders spring gently. **Settings → Appearance → Animations** and the system's setting turn them off.
 - Files: folders in a list of their own at the left, with a resizable and hideable width; the arrow opens subfolders, the box ticks the whole folder, the name shows it on the right. It works with the arrow keys, Space and Enter. On tablets it is a drawer, on phones the folders open one after the other with a way back.
 - Files: ticks stay while you open other folders, filter, search or load more, and over a reload. **Review** lists everything ticked by folder, with what will be queued and what is left out, and removes single entries.
 - Files: **Include subfolders** lists all files below a folder; search applies while typing, and the folder list shows how many files match in each folder.
@@ -21,7 +21,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Status: **no connection** shows next to **Live updates** when the server can't be reached.
 - **Replace…** opens a panel at the right with what replacing saves. It opens at once also for hundreds of files: names are filled in as the encodes are read and can be edited meanwhile, and only files whose name is there are replaced. From 12 files it uses the full width, from 100 it groups them by folder; tabs show what needs a change, was edited or left out, with a search and **Jump to the next problem**.
 - Replace panel: files and folders can be left out, chosen files that can't be replaced are named with the reason, and one file has buttons for the previous and next one. Afterwards it shows how the replaces go, cancels the waiting ones and opens failed ones again.
-- Before anything is replaced, the web UI also checks that no file with the new name is in the folder, that the original and the encode are still the ones shown and that the share can be reached. It refuses an encode that was made from another file with the same name, and marks encodes that ffprobe can't read.
+- Before anything is replaced, the web UI also checks that no file with the new name is in the folder, that the original and the encode are still the ones shown and that the share can be reached. It refuses an encode that was made from another file with the same name, and marks encodes that ffprobe can't read: they may be damaged and only replace an original that is kept.
+- Replace panel: one button leaves out all files that can't be replaced (original gone, share not reachable, encode unreadable …) and takes them back in.
 
 ### Changed
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.

@@ -33,11 +33,11 @@
   --card-border: #808080; --wash: linear-gradient(transparent, transparent);
   --hero: linear-gradient(var(--face), var(--face)); --hero-muted: #4a4a4a; --hero-bar: var(--navy); --hero-shadow: var(--etched);
   --logo-bg: #e5a00d; --logo-fg: #1a1406;
-  --radius: 0px; --radius-sm: 0px; --radius-pill: 0px;
+  --radius: 0px; --radius-sm: 0px; --radius-ctl: var(--radius-sm); --radius-pill: 0px;
   --dither: repeating-conic-gradient(var(--face) 0 25%, var(--hilite) 0 50%) 0 0 / 2px 2px;
   /* Motion: quick and mechanical. Things move in a few visible steps or not at all; a window opens
      with an outline growing from its button (static/motion.js) and closes at once */
-  --dur-hover: 0ms; --dur-press: 0ms; --ease-press: steps(1, end); --press-scale: 1;
+  --dur-hover: 0ms; --dur-press: 0ms; --ease-press: steps(1, end); --press-scale: 1; --dur-release: var(--dur-press); --ease-release: var(--ease-press);
   --dur-menu: 120ms; --ease-menu: steps(4, end); --menu-away: none; --menu-anim: menu-roll;
   --dur-fold: 120ms; --ease-fold: steps(3, end);
   --dur-row: 150ms; --ease-row: steps(3, end);

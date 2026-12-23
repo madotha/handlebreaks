@@ -76,8 +76,13 @@
   }
   function takeOver(item, raw) {
     if (raw.name !== null) item.stem = raw.name.slice(0, -item.ext.length);
-    return Object.assign(item, { problem: raw.problem, kind: raw.kind, warn: raw.warn, languages: raw.languages, video: raw.video });
+    return Object.assign(item, { problem: raw.problem, kind: raw.kind, warn: raw.warn, unread: raw.unread, languages: raw.languages, video: raw.video });
   }
+  // Without the originals kept, only encodes that ffprobe could read may go (the server checks it too).
+  // unread: true = it couldn't, null = not read yet
+  const DAMAGED = "ffprobe couldn't read this encode, it may be damaged. Leave it out, or keep the originals.";
+  const keeps = () => $("keep").checked;
+  const isReady = (it) => nameOf(it) !== null && (keeps() || it.unread !== null);
   const nameOf = (it) => (it.edited !== null ? it.edited : it.stem);
   const isEdited = (it) => it.edited !== null && it.edited !== it.stem;
   const normal = (name) => name.normalize("NFC").toLowerCase();
@@ -103,7 +108,10 @@
       if (it.out) return;
       if (it.sent) it.trouble = { text: it.sent, kind: "file" };      // the server's answer to the last try
       else if (it.kind === "file" && it.problem) it.trouble = { text: it.problem, kind: "file" };
-      else add(encodes, it.encoded, it);
+      else {
+        add(encodes, it.encoded, it);
+        if (it.unread && !keeps()) it.trouble = { text: S.single ? "ffprobe couldn't read this encode, it may be damaged. It can only replace the original if the original is kept." : DAMAGED, kind: "file", unread: true };
+      }
       if (nameOf(it) === null) return;
       const text = nameProblem(it);
       if (text) it.trouble = it.trouble || { text, kind: "name" };
@@ -151,7 +159,7 @@
       if ((document.activeElement !== field || it.edited === null) && field.value !== nameOf(it) && nameOf(it) !== null) { field.value = nameOf(it); field.fit(); }
     }
     if (mode === "field") cell.querySelector("textarea").setAttribute("aria-invalid", String(!!t && t.kind === "name"));
-    [[".rr-problem", t && t.text], [".rr-warn", !it.out && it.warn], [".rr-langs", !it.out && mode !== "wait" && it.languages]].forEach(([sel, text]) => {
+    [[".rr-problem", t && t.text], [".rr-warn", !it.out && !(t && t.unread) && it.warn], [".rr-langs", !it.out && mode !== "wait" && it.languages]].forEach(([sel, text]) => {
       let p = cell.querySelector(sel);
       if (!text) { if (p) p.remove(); return; }
       if (!p) {
@@ -260,7 +268,7 @@
     });
   }
   const matches = {
-    all: () => true, problem: (it) => !!it.trouble, edited: (it) => isEdited(it), out: (it) => it.out, unread: (it) => !!it.warn && !it.out,
+    all: () => true, problem: (it) => !!it.trouble, edited: (it) => isEdited(it), out: (it) => it.out, unread: (it) => it.unread && !it.out,
   };
   function chosenRows() {
     const words = S.query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -361,10 +369,10 @@
     g.items.forEach((it) => {
       if (it.out) { out++; return; }
       if (it.trouble) wrong++;
-      if (it.warn) unread++;
+      if (it.unread) unread++;
       if (it.size) saved += it.size - it.encSize;
     });
-    g.items.forEach((it) => { if (it.stem !== null || it.edited !== null) ready++; });
+    g.items.forEach((it) => { if (it.out ? nameOf(it) !== null : isReady(it)) ready++; });
     const check = box.querySelector(".rg-head input"), state = box.querySelector(".rg-state");
     check.checked = out < g.items.length;
     check.indeterminate = out > 0 && out < g.items.length;
@@ -393,8 +401,8 @@
   function changed() {
     if (!S || S.stage !== "edit") return;
     judge();
-    const take = S.items.filter((it) => !it.out), ready = take.filter((it) => nameOf(it) !== null);
-    const wrong = take.filter((it) => it.trouble), names = wrong.every((it) => it.trouble.kind === "name");
+    const take = S.items.filter((it) => !it.out), ready = take.filter(isReady);
+    const wrong = take.filter((it) => it.trouble), stuck = wrong.filter((it) => it.trouble.kind === "file");
     const open = take.length - ready.length;
     S.send = ready;
     S.wrong = wrong;
@@ -412,9 +420,9 @@
         n.classList.toggle("is-wrong", b.dataset.rplTab === "problem" && wrong.length > 0);
       });
       $("jump").disabled = !wrong.length;
-      const unread = take.filter((it) => it.warn).length;
+      const unread = take.filter((it) => it.unread).length;
       show($("unread"), unread);
-      setText($("unread").firstElementChild, `ffprobe couldn't read ${plural(unread, "encode")}; ${unread === 1 ? "it" : "they"} may be damaged.`);
+      setText($("unread").firstElementChild, `ffprobe couldn't read ${plural(unread, "encode")}; ${unread === 1 ? "it" : "they"} may be damaged${keeps() ? "" : ` and can only be used while the originals are kept`}.`);
       $("list").querySelectorAll(".rr").forEach((li) => fill(li, S.items[li.dataset.i]));
       if (S.grouped) $("list").querySelectorAll(":scope > .rg").forEach((box) => fillFolder(box, S.groups.get(box.dataset.group)));
     }
@@ -425,11 +433,20 @@
     let text = "", bad = false;
     if (S.fault) { text = S.fault; bad = true; }
     else if (wrong.length && !S.single) {
-      text = `${num(wrong.length)} ${names ? (wrong.length === 1 ? "name needs" : "names need") : (wrong.length === 1 ? "file needs" : "files need")} a change. Nothing is replaced until ${names ? "every name is valid" : "it is changed or left out"}.`;
+      const names = wrong.length - stuck.length, one = stuck.length === 1;
+      text = [stuck.length && `${plural(stuck.length, "file")} can't be replaced`, names && `${num(names)} ${names === 1 ? "name needs" : "names need"} a change`].filter(Boolean).join(", ")
+        + `. Nothing is replaced until ${!stuck.length ? "every name is valid" : names ? "that is solved" : `${one ? "it is" : "they are"} left out`}.`;
       bad = true;
     } else if (open && !S.single && S.items.length) {
-      text = ready.length ? `${plural(open, "name")} ${open === 1 ? "isn't" : "aren't"} read yet: ${open === 1 ? "that file stays" : "those files stay"} in Awaiting review.` : "Names are being read…";
-    }
+      text = ready.length ? `${plural(open, "encode")} ${open === 1 ? "isn't" : "aren't"} read yet: ${open === 1 ? "that file stays" : "those files stay"} in Awaiting review.` : "Names are being read…";
+    } else if (open && ready.length < take.length && nameOf(take[0]) !== null) text = "The encode is still being read.";      // one file, name typed already
+    // What no name can solve is left out in one go, and taken back in the same way
+    const back = !stuck.length && !S.single && S.dropped ? S.dropped.filter((it) => it.out) : [];
+    if (back.length && !text) text = `${plural(back.length, "file")} left out, ${back.length === 1 ? "its encode stays" : "their encodes stay"} in Awaiting review.`;
+    show($("drop"), (stuck.length && !S.single) || back.length);
+    if (stuck.length) setText($("drop"), stuck.length === 1 ? "Leave out the one that can't be replaced" : `Leave out the ${num(stuck.length)} that can't be replaced`);
+    else if (back.length) setText($("drop"), back.length === 1 ? "Take it back in" : `Take the ${num(back.length)} back in`);
+    S.stuck = stuck;
     setText(msg.firstElementChild, text);
     show($("again"), S.stale && S.fault);
     show(msg, text);
@@ -471,8 +488,8 @@
     field.setAttribute("aria-invalid", String(!!wrong && t.kind === "name"));
     show($("one-problem"), wrong);
     if (wrong && $("one-problem").textContent !== wrong) { $("one-problem").innerHTML = icon("info"); $("one-problem").append(make("span", "", wrong)); }
-    setText($("one-hint"), open ? `${INCOMPLETE} You can edit the name meanwhile.` : it.warn || (isEdited(it) ? "" : "Suggested from the original name, with the encode's codec."));
-    $("one-hint").classList.toggle("is-warn", !open && !!it.warn);
+    setText($("one-hint"), open ? `${INCOMPLETE} You can edit the name meanwhile.` : (t && t.unread ? "The name assumes H.265." : it.warn) || (isEdited(it) ? "" : "Suggested from the original name, with the encode's codec."));
+    $("one-hint").classList.toggle("is-warn", !open && !(t && t.unread) && !!it.warn);
     show($("one-langs"), it.languages);
     setText($("one-langs"), it.languages || "");
   }
@@ -519,9 +536,10 @@
     show($("progress"), !edits);
     show($("meter"), !edits);
     show($("keep-row"), edits);
-    ["tools", "names", "unread", "left", "left-line", "cancel-waiting", "failed-open", "rest", "slow"].forEach((k) => show($(k), false));
+    ["tools", "names", "unread", "drop", "left", "left-line", "cancel-waiting", "failed-open", "rest", "slow"].forEach((k) => show($(k), false));
     show($("ok"), edits);
-    if (S.single && !PHONE.matches) $("one").append($("keep-row")); else      // on a phone always in view panel.querySelector(".sp-foot").prepend($("keep-row"));
+    if (S.single && !PHONE.matches) $("one").append($("keep-row"));
+    else panel.querySelector(".sp-foot").prepend($("keep-row"));      // on a phone always in view
     setText($("keep-text"), S.single ? "Keep the original" : "Keep the originals");
     setText($("close"), edits ? "Cancel" : "Close");
     say("");
@@ -731,7 +749,7 @@
   panel.querySelectorAll("[data-rpl-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.rplTab)));
   $("unread-show").addEventListener("click", () => {
     if (S.items.length >= WIDE_FROM) showTab("unread");
-    else { const it = S.items.find((x) => x.warn && !x.out); if (it) goTo(it); }
+    else { const it = S.items.find((x) => x.unread && !x.out); if (it) goTo(it); }
   });
   $("search").addEventListener("input", (e) => { S.query = e.target.value.trim(); renderList(true); });
   $("prev").addEventListener("click", () => step(-1));
@@ -761,6 +779,24 @@
     goTo(S.lastProblem);
   }
   $("jump").addEventListener("click", nextProblem);
+  $("drop").addEventListener("click", () => {
+    if (!S || S.busy) return;
+    const out = S.stuck.length > 0, items = out ? S.stuck : S.dropped.filter((it) => it.out);
+    items.forEach((it) => { it.out = out; });
+    S.dropped = out ? [...new Set([...(S.dropped || []).filter((it) => it.out), ...items])] : null;
+    S.fault = "";
+    changed();
+    if (["problem", "out", "unread"].includes(S.tab)) renderList();      // tabs that pick rows
+    if ($("drop").hidden) $("close").focus({ preventScroll: true });
+  });
+  // Without the originals kept, encodes that couldn't be read are a problem, and the other way round
+  $("keep").addEventListener("change", () => {
+    if (!S || S.stage !== "edit") return;
+    S.items.forEach((it) => { if (it.sent && /ffprobe|being read/.test(it.sent)) it.sent = null; });
+    S.fault = "";
+    changed();
+    if (["problem", "unread"].includes(S.tab)) renderList();
+  });
 
   // ─── Submitting ────────────────────────────────────────────────────────────
   $("ok").addEventListener("click", submit);
@@ -770,7 +806,7 @@
     if (S.single && S.items[0]) leaveField(S.items[0]);
     S.fault = "";
     changed();
-    if (S.wrong.length) { if (S.single) oneField.focus(); else nextProblem(); return; }
+    if (S.wrong.length) { if (S.single) (S.wrong[0].trouble.unread ? $("keep") : oneField).focus(); else nextProblem(); return; }
     const mine = S, sent = S.send, body = form();
     if (!sent.length) return;
     sent.forEach((it) => { body.append("key", it.key); body.append("new_name", nameOf(it).trim() + it.ext); });

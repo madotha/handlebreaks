@@ -34,9 +34,9 @@
   --card-border: #b8b5a0; --wash: linear-gradient(transparent, transparent);
   --hero: linear-gradient(90deg, #fff, #c6d3f7) top / 100% 44px no-repeat #fff; --hero-muted: #5c5c5c; --hero-bar: #2ed330; --hero-shadow: 0 1px 2px rgb(0 0 0 / .12);
   --logo-bg: #e5a00d; --logo-fg: #1a1406;
-  --radius: 6px; --radius-sm: 3px; --radius-pill: 3px;
+  --radius: 6px; --radius-sm: 3px; --radius-ctl: var(--radius-sm); --radius-pill: 3px;
   /* Motion: friendly. Fades, a slight growth, a warm glow on buttons, a highlight on arrival */
-  --dur-hover: 150ms; --dur-press: 80ms; --ease-press: ease-out; --press-scale: 1;
+  --dur-hover: 150ms; --dur-press: 80ms; --ease-press: ease-out; --press-scale: 1; --dur-release: var(--dur-press); --ease-release: var(--ease-press);
   --dur-menu: 160ms; --ease-menu: ease-out; --menu-away: translateY(-6px);
   --dur-fold: 200ms; --ease-fold: cubic-bezier(.25, .1, .25, 1);
   --dur-row: 240ms; --ease-row: cubic-bezier(.25, .1, .25, 1);

@@ -197,6 +197,17 @@ def panel_replaces_all_or_nothing():
     b.unlink()
     refused("B.x265.mkv", "an original that is gone")
     b.write_text("original")
+    item, probe = made.items[good[0]], enc.FFPROBE          # an encode ffprobe couldn't read, or hasn't yet: only with the original kept
+    until = time.time() + 20
+    while replacelist.changes(made)["busy"] and time.time() < until:
+        time.sleep(.05)
+    check(item["unread"] is True, "a broken encode counts as read")
+    for state in (True, None):
+        item["unread"] = state
+        check(not started(replacelist.start(made, [good], False)), f"an encode that wasn't read (unread={state}) may delete its original")
+    enc.FFPROBE = None
+    check(not replacelist.unread_problem(item, False), "refused without ffprobe installed")
+    enc.FFPROBE = probe
     b_encode.write_text("another encode")
     refused("B.x265.mkv", "an encode that changed")
     b_encode.unlink()

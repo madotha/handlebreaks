@@ -31,19 +31,22 @@
   --hero: linear-gradient(165deg, #7d5606, #463004); --hero-muted: #f1dfb4; --hero-bar: #f5c24a;
   --hero-shadow: 0 2px 4px rgb(70 48 4 / .16), 0 10px 20px rgb(70 48 4 / .22);
   --logo-bg: #e5a00d; --logo-fg: #1a1406;
-  --radius: 16px; --radius-sm: 10px; --radius-pill: 99px;
+  --radius: 16px; --radius-sm: 10px; --radius-ctl: 14px; --radius-pill: 99px;   /* -ctl: buttons and fields */
   --control-h: 2.375rem; --row-pad: .6rem;
   /* the shell: --side-w = room left of the page (sidebar, rail, 0 on phones), --header-h = what covers
      the top (nothing but a phone's status bar), --tabbar-h, --tabbar-off = what the tab bar covers now */
   --side-w: calc(248px + env(safe-area-inset-left)); --header-h: env(safe-area-inset-top, 0px); --tabbar-h: 0px; --tabbar-off: 0px;
 
-  /* ─── Motion (Modern: smooth, slows down on arrival). Themes set their own values; html[data-reduce]
-     below switches all of it off. Used here and by static/motion.js ─── */
+  /* ─── Motion. Modern is a mix: what appears or leaves is soft (slows down on arrival), what is touched or
+     moved is liquid: pressed buttons, tab markers, rows and folders settle with a spring (@supports below;
+     without linear() they use the soft curves). Themes set their own values; html[data-reduce] below switches
+     all of it off. Used here, by static/motion.js and static/tabmarker.js ─── */
   --dur-hover: 120ms;
-  --dur-press: 90ms; --ease-press: ease-out; --press-scale: .97;
+  --dur-press: 100ms; --ease-press: ease-out; --press-scale: 1.03 .96; --dur-release: 380ms; --ease-release: ease-out;
+  --dur-tab: 420ms; --ease-tab: ease-out; --marker-drop: 18px;           /* tab markers, their corners on the way */
   --dur-menu: 140ms; --ease-menu: cubic-bezier(.2, .8, .2, 1); --menu-away: translateY(-4px) scale(.97); --menu-anim: menu-in;
-  --dur-fold: 180ms; --ease-fold: cubic-bezier(.2, .8, .2, 1);           /* folders, folding parts */
-  --dur-row: 220ms; --ease-row: cubic-bezier(.2, .7, .2, 1);             /* rows moving to another place */
+  --dur-fold: 300ms; --ease-fold: cubic-bezier(.2, .8, .2, 1);           /* folders, folding parts */
+  --dur-row: 400ms; --ease-row: cubic-bezier(.2, .7, .2, 1);             /* rows moving to another place */
   --dur-leave: 160ms; --ease-leave: ease-in; --row-away: translateX(16px);
   --dur-swap: 140ms; --ease-swap: ease-out; --swap-away: translateY(6px); /* a list's new content */
   --dur-bar: 200ms; --ease-bar: cubic-bezier(.2, .8, .2, 1); --bar-away: 0 24px;   /* floating bars, popups */
@@ -51,6 +54,13 @@
   --panel-away: translateX(100%); --panel-away-opacity: 1; --dialog-away: translateY(10px) scale(.98);
   --dur-progress: 500ms;
   --dur-flash: 0ms; --flash: transparent;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.032, 0.111, 0.216, 0.331, 0.445, 0.552, 0.648, 0.732, 0.802, 0.859, 0.904, 0.939, 0.965, 0.984, 0.998, 1.006, 1.012, 1.014, 1.015, 1.015, 1.014, 1.012, 1.01, 1.009, 1.007, 1.006, 1.004, 1.003, 1.002, 1.002, 1.001, 1);
+    --spring-calm: linear(0, 0.026, 0.088, 0.172, 0.266, 0.361, 0.453, 0.539, 0.616, 0.684, 0.743, 0.793, 0.836, 0.871, 0.9, 0.923, 0.942, 0.957, 0.968, 0.977, 0.984, 0.99, 0.993, 0.996, 0.998, 1, 1, 1.001, 1.001, 1.002, 1.002, 1.001, 1);
+    --ease-release: var(--spring); --ease-tab: var(--spring); --ease-row: var(--spring); --ease-fold: var(--spring-calm);
+  }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -93,7 +103,7 @@
 /* The one place that turns motion off: UI_MOTION=reduce or the system's setting (window.applyMotion in
    _app_head.html). A popup's time bar keeps running: it is the popup's timer. */
 html[data-reduce] {
-  --dur-hover: 0ms !important; --dur-press: 0ms !important; --press-scale: 1 !important; --dur-menu: 0ms !important; --dur-fold: 0ms !important;
+  --dur-hover: 0ms !important; --dur-press: 0ms !important; --dur-release: 0ms !important; --dur-tab: 0ms !important; --press-scale: 1 !important; --dur-menu: 0ms !important; --dur-fold: 0ms !important;
   --dur-row: 0ms !important; --dur-leave: 0ms !important; --dur-swap: 0ms !important; --dur-bar: 0ms !important; --dur-panel: 0ms !important;
   --dur-panel-out: 0ms !important; --dur-progress: 0ms !important; --dur-flash: 0ms !important;
   scroll-behavior: auto !important;
@@ -213,11 +223,15 @@ main { max-width: 1600px; margin: 0 auto; padding: 1.625rem max(2rem, env(safe-a
 
 /* ─── Controls ─────────────────────────────────────────────────────────────── */
 button, a.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--control-h);
-  padding: 0 1rem; border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-size: .9rem; font-weight: 600;
+  padding: 0 1rem; border: 1px solid transparent; border-radius: var(--radius-ctl); font: inherit; font-size: .9rem; font-weight: 600;
   line-height: 1.2; cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background-color var(--dur-hover) ease-out, border-color var(--dur-hover) ease-out, color var(--dur-hover) ease-out,
-    box-shadow var(--dur-hover) ease-out, scale var(--dur-press) var(--ease-press); }
-:is(button, a.button):active:not(:disabled):not(.link-btn) { scale: var(--press-scale); }
+    box-shadow var(--dur-hover) ease-out, scale var(--dur-release) var(--ease-release); }
+:is(button, a.button):active:not(:disabled):not(.link-btn) { scale: var(--press-scale); --dur-release: var(--dur-press); --ease-release: var(--ease-press); }
+/* Rows, names and tabs that are buttons stay as they are (at a tab the marker answers); buttons as wide as
+   their panel give less, or their ends would swell by several pixels */
+.rr-name, .rg-name, .menu-item, .view-tabs button, .editor-tabs button { --press-scale: 1; }
+:root:not([data-style], [data-reduce]) :is(.sp-foot button, .fp-apply, .auth-form button, .bulk-all.open button) { --press-scale: 1.01 .97; }
 button { background: var(--accent); color: var(--accent-text); }
 button:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { cursor: default; }
@@ -228,7 +242,7 @@ button.danger:hover:not(:disabled) { background: var(--err-bg); border-color: va
 button:disabled:not(.icon-btn):not(.link-btn) { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
 .icon-btn:disabled, .link-btn:disabled { opacity: .5; }
 input, select, textarea { font: inherit; font-size: .92rem; color: var(--text); background: var(--field); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); }
+  border-radius: var(--radius-ctl); }
 input:not([type=checkbox]):not([type=radio]), select { min-height: var(--control-h); padding: 0 .7rem; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Checkboxes and radios: drawn, so their frame and mark keep 3:1 with every accent color */
@@ -251,7 +265,7 @@ label.inline { display: inline-flex; align-items: center; gap: .5rem; font-size:
 .i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 0; width: 1.75rem; height: 1.75rem; padding: 0;
   background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 8px; font-size: 1rem; font-weight: 400; text-decoration: none; }
-.icon-btn.icon-lg { width: var(--control-h); height: var(--control-h); font-size: 1.1rem; color: var(--text); background: var(--btn); border-color: var(--border-strong); border-radius: var(--radius-sm); }
+.icon-btn.icon-lg { width: var(--control-h); height: var(--control-h); font-size: 1.1rem; color: var(--text); background: var(--btn); border-color: var(--border-strong); border-radius: var(--radius-ctl); }
 .replace-btn { color: var(--link); }
 .icon-btn.danger-icon { color: var(--err); }
 .icon-btn.danger-icon:hover:not(:disabled) { background: var(--err-bg); border-color: var(--err); color: var(--err); }
@@ -767,6 +781,21 @@ a.button.primary:hover { background: var(--accent-hover); }
 .view-tabs .tab-short { display: none; }
 .view-tabs :is(a, button):hover { color: var(--text); }
 .view-tabs :is(a, button)[aria-current] { color: var(--text); background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
+/* Modern: the raised part is a layer of its own that flows to the chosen tab (static/tabmarker.js); until it is
+   there the tab itself is raised. It lies under the labels and above the track, outside the layout */
+.tab-marker { display: none; }
+:root:not([data-style]) .motion-over { position: relative; z-index: 1; background: var(--surface); }     /* the row that was moved (static/motion.js) */
+@media (max-width: 720px) { :root:not([data-style]) .motion-over { background: var(--bg); } }
+:root:not([data-style]) {
+  & :is(.view-tabs, .seg) { position: relative; }
+  & :is(.view-tabs, .editor-tabs, .seg) { isolation: isolate; }
+  & .has-marker > .tab-marker { display: block; position: absolute; z-index: -1; box-sizing: border-box; border-radius: 9px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .18); pointer-events: none; }
+  & .has-marker :is([aria-current], .active, input:checked + span) { background: none; box-shadow: none; }
+  & .view-tabs button:hover:not([aria-current], :disabled) { background: none; }
+  @media (max-width: 720px) {                                            /* underlined tabs: the line itself flows */
+    & .view-tabs > .tab-marker { top: auto !important; bottom: 0; height: 3px !important; border-radius: 0; background: var(--link); box-shadow: none; --marker-drop: 3px; }
+  }
+}
 .tab-count { font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: .05rem .45rem; border-radius: var(--radius-pill);
   background: var(--surface-3); color: var(--text); }
 .view-tabs :is(a, button):not([aria-current]) .tab-count { background: none; }
@@ -875,7 +904,7 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .col-menu-slot { margin-left: auto; }
 .col-menu { position: relative; display: inline-block; }
 .col-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .35rem; height: var(--control-h);
-  padding: 0 .7rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: .9rem; font-weight: 600; color: var(--text); background: var(--btn); }
+  padding: 0 .7rem; border: 1px solid var(--border-strong); border-radius: var(--radius-ctl); font-size: .9rem; font-weight: 600; color: var(--text); background: var(--btn); }
 .col-menu > summary:hover { background: var(--btn-hover); }
 .col-menu > summary::-webkit-details-marker { display: none; }
 .col-menu-panel { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 25; min-width: 12rem; padding: .6rem .75rem;
@@ -1208,12 +1237,11 @@ html.panel-gutter { scrollbar-gutter: stable; }
 .rr-name { display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: calc(100% + .7rem); min-height: 1.9rem; margin: 0 -.35rem; padding: .15rem .35rem; border: 0;
   border-radius: 6px; background: none; box-shadow: none; color: var(--text); font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; cursor: text; }
 .rr-name:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-button.rr-name:active:not(:disabled) { scale: none; }
 .rr-name .i { flex: none; width: .95rem; height: .95rem; color: var(--muted); }
 .rr-ext { color: var(--muted); }
 .rr-wait { justify-content: flex-start; }
 .rr-bone { width: 45%; height: .7rem; border-radius: var(--radius-pill); background: var(--surface-3); animation: pulse 1.4s ease-in-out infinite; }
-.rr-field { display: flex; align-items: flex-start; margin: .15rem 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--field); }
+.rr-field { display: flex; align-items: flex-start; margin: .15rem 0; border: 1px solid var(--border-strong); border-radius: var(--radius-ctl); background: var(--field); }
 .rr-field textarea { flex: 1; min-width: 0; min-height: calc(var(--control-h) - 2px); padding: .5rem .2rem .45rem .7rem; border: 0; outline: 0; background: none; box-shadow: none; resize: none; overflow: hidden; font: inherit; line-height: 1.4; overflow-wrap: anywhere; }
 .rr-field textarea:focus-visible { outline: 0 !important; }
 .rr-field > span { padding: .5rem .7rem 0 .1rem; line-height: 1.4; color: var(--muted); }
@@ -1232,7 +1260,6 @@ button.rr-name:active:not(:disabled) { scale: none; }
 .rg-head { display: flex; align-items: center; gap: .7rem; min-height: 3rem; padding: .2rem 1rem; }
 .rg-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: .6rem; min-height: 2.5rem; padding: .2rem .2rem; border: 0; background: none; box-shadow: none; color: var(--text); font-weight: 600; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .rg-name:hover:not(:disabled) { background: none; color: var(--link); }
-button.rg-name:active:not(:disabled) { scale: none; }
 .rg-name .i { flex: none; width: 1.1rem; height: 1.1rem; transform: rotate(-90deg); transition: transform var(--dur-fold) var(--ease-fold); }
 .rg-name[aria-expanded="true"] .i { transform: none; }
 .rg-state { flex: none; }
@@ -1305,6 +1332,7 @@ button.rg-name:active:not(:disabled) { scale: none; }
   #replace-panel[data-size="full"] .rg-saved { min-width: 8rem; font-size: inherit; }
 }
 @media (max-width: 720px) {
+  .rpl-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .4rem; }
   .rpl-tools .view-tabs { flex: 1 0 100%; }
   #replace-panel .view-tabs button { flex: 1 1 auto; justify-content: center; min-height: 2.75rem; }
   .rpl-tools input[type=search], #replace-panel .rpl-tools input[type=search] { flex: 1 1 100%; margin: 0; }

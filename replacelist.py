@@ -9,7 +9,8 @@ What keeps files safe here:
   encodes from the output folder. Only its files can be replaced with it, with the very encode shown.
 - check() is what the REST API uses too. start() adds what only the panel checks: the encode and the
   original are still the files shown, the encode wasn't made from another file, and no file with the
-  new name is in the folder. The worker checks again (encoding.replace_one()).
+  new name is in the folder. An encode ffprobe couldn't read (it may be damaged) or hasn't read yet
+  only replaces an original that is kept. The worker checks again (encoding.replace_one()).
 - The library is only read, by a thread per share that nobody waits for longer than DISK_WAIT, so a
   share that hangs holds up neither the panel nor any other request.
 No Flask here, so tests/flow.py can test it.
@@ -31,6 +32,7 @@ KEEP = 2 * 3600             # seconds a list is kept after its last use
 WORKERS = 6                 # files read with ffprobe in parallel (at most enc.PROBE_WORKERS)
 IDLE = 20                   # the names of a list nobody asked about for this long have to wait
 NAME_WAIT = 60              # after this many seconds a name is suggested without reading the encode
+GIVE_UP = 180               # an encode that took longer may still be read until then (ffprobe itself gets 120 s)
 DISK_WAIT = 10              # a share that hasn't answered for this long counts as not reachable
 
 NO_ENCODE = "No finished encode of this file in the output folder."
@@ -43,6 +45,9 @@ ENCODE_CHANGED = "The encode isn't the one shown here any more. Read the list ag
 ORIGINAL_CHANGED = "The original has changed since the last scan. Scan again, then retry."
 TWO_ORIGINALS = "Another file in this list has the same name, so it is unclear whose encode this is. Leave one of them out."
 UNREAD = "ffprobe couldn't read this encode, it may be damaged. The name assumes H.265."
+READ_LATE = "The encode was read after its name was suggested. The name for it would be {}."
+DAMAGED = "ffprobe couldn't read this encode, it may be damaged. Leave it out, or keep the originals."
+UNCHECKED = "This encode is still being read. Wait for it, or keep the originals."
 
 _LOCK = threading.RLock()                       # the lists and everything in them
 _START = threading.Lock()                       # one submit at a time, so no file gets two jobs
@@ -221,8 +226,9 @@ class ReplaceList:
         for key, size, (encoded, enc_size, mtime) in rows:
             source = sources.get(stem_of(key))
             self.items[key] = {
-                "key": key, "size": size, "encoded": encoded, "enc_size": enc_size, "mtime": mtime, "rev": 0, "taken_at": None,
+                "key": key, "size": size, "encoded": encoded, "enc_size": enc_size, "mtime": mtime, "rev": 0, "taken_at": None, "late": None,
                 "name": None, "problem": None, "kind": None, "warn": None, "languages": None, "video": None,
+                "unread": None,                 # True: ffprobe couldn't read the encode, None: not read yet
                 "source": source if source and source != key else None}     # made from another file (still in the library)
         self.todo, self.first = deque(self.items), deque()
         self.looks = []
@@ -391,11 +397,15 @@ def _named(made, item, result):
     tracks = result.get("tracks")
     name = enc.suggest_name(item["key"].rsplit("/", 1)[-1], item["encoded"], result.get("video"),
                             made.quality.get(item["key"]), tracks=tracks)
-    unread = bool(result.get("error")) or bool(enc.FFPROBE and not result.get("video"))
+    unread = bool(result.get("error")) or bool(enc.FFPROBE and not result.get("video"))     # (without ffprobe nothing can be checked)
     with _LOCK:
-        if item["name"] is not None:            # it took too long: what is shown stays
-            return
-        made.change(item, name=name, warn=UNREAD if unread else None,
+        warn = UNREAD if unread else None
+        if item["name"] is not None:            # it took too long: the name shown stays, but the encode is checked now
+            item["late"] = None                 # nothing more to wait for
+            if unread:
+                return
+            name, warn = item["name"], None if name == item["name"] else READ_LATE.format(name)
+        made.change(item, name=name, warn=warn, unread=unread,
                     video=(result.get("video"), result.get("width"), result.get("height")) if result.get("video") else None,
                     languages=enc.language_tag(tracks)[1] if tracks else None)
         _judge(made, item)
@@ -413,6 +423,7 @@ def changes(made, since=0, first=()):
             if item["taken_at"] is not None and now - item["taken_at"] > NAME_WAIT:
                 late.append(item)
     for item in late:                           # ffprobe hangs: go on without it
+        item["late"] = item["taken_at"]
         _named(made, item, {"error": "timeout"})
     _wake()
     with _LOCK:
@@ -425,19 +436,27 @@ def changes(made, since=0, first=()):
             elif not one.done.is_set():
                 looking = True
         open_items = len(made.open_items())
+        late = any(i["late"] is not None and now - i["late"] < GIVE_UP for i in made.items.values())
         return {"rev": made.rev, "ready": len(made.items) - open_items, "total": len(made.items),
-                "busy": bool(open_items or looking),
+                "busy": bool(open_items or looking or late),
                 "items": [public(i) for i in made.items.values() if i["rev"] > since]}
 
 
 def public(item):
-    return {k: item[k] for k in ("key", "name", "problem", "kind", "warn", "languages", "video")}
+    return {k: item[k] for k in ("key", "name", "problem", "kind", "warn", "languages", "video", "unread")}
 
 
 def names_taken(made, pairs):
     """{key: problem} of edited names [(key, new name)] that a file in the folder already has."""
     pairs = [(k, n) for k, n in pairs if k in made.items]
     return {k: TAKEN for k, state in look(pairs).items() if state.get("taken")}
+
+
+def unread_problem(item, keep):
+    """An encode nobody could read may only replace an original that is kept (None: no problem)."""
+    if keep or not enc.FFPROBE or item["unread"] is False:
+        return None
+    return DAMAGED if item["unread"] else UNCHECKED
 
 
 def start(made, pairs, keep):
@@ -467,7 +486,8 @@ def start(made, pairs, keep):
                        ENCODE_CHANGED if now.get(stem_of(key)) != (item["encoded"], item["enc_size"], item["mtime"]) else
                        TWO_ORIGINALS if len(shared[item["encoded"]]) > 1 else
                        on_disk[0] if on_disk else
-                       SAME_NAME if targets[(key.rsplit("/", 1)[0], same(name))][0] != key else None)
+                       SAME_NAME if targets[(key.rsplit("/", 1)[0], same(name))][0] != key else
+                       unread_problem(item, keep))
             if problem:
                 errors[key] = problem
         if errors:

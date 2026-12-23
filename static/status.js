@@ -668,9 +668,11 @@
     tpl.innerHTML = html;
     const sec = tpl.content.querySelector("[data-status-tab]");
     T.destroy();
+    const marker = window.TabMarker && window.TabMarker.leave(T.section);
     T.section.replaceWith(sec);
     if (window.localizeTimes) window.localizeTimes(sec);
     T = initTab(sec);
+    if (marker) marker(sec);
     if (window.Motion) window.Motion.swap(sec.querySelector("[data-list]"));
     const el = focusSel && sec.querySelector(focusSel);   // keyboard: stay on the tab strip, or the column's link
     if (el) el.focus({ preventScroll: true });

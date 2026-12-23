@@ -46,14 +46,18 @@
     rowsOf(list, opts.item).forEach((el) => first.set(el, el.getBoundingClientRect()));   // where it is seen now, also mid-way
     change();
     const now = rowsOf(list, opts.item);
-    now.forEach(stop);
+    now.forEach((el) => { stop(el); el.classList.remove("motion-over"); });
+    const moved = new Set([].concat(opts.moved || []));
     now.map((el) => [el, first.get(el), el.getBoundingClientRect()]).forEach(([el, was, is]) => {
       if (!was) {
         if (first.size && near(is)) run(el, [{ opacity: style() === "retro" ? 1 : 0 }, { opacity: 1 }], "--dur-swap", "--ease-swap");
         return;
       }
       const dx = was.left - is.left, dy = was.top - is.top;
-      if ((dx || dy) && (near(was) || near(is))) run(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], "--dur-row", "--ease-row");
+      if ((dx || dy) && (near(was) || near(is))) {
+        if (moved.has(el)) el.classList.add("motion-over");      // Modern: it passes over its neighbours
+        run(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], "--dur-row", "--ease-row", () => el.classList.remove("motion-over"));
+      }
     });
     [].concat(opts.moved || []).filter((el) => el.isConnected).slice(0, 30).forEach(flash);
   }

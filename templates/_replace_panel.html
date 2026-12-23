@@ -57,7 +57,7 @@
   </div>
 {% else %}
   <label class="check rpl-keep" data-rpl-keep-row><input type="checkbox" data-rpl-keep {% if keep_originals %}checked{% endif %}> <span><span data-rpl-keep-text>Keep the originals</span> <span class="rpl-keep-where">in <code>.replaced/</code> in the output folder</span> {% if keep_originals %}(recommended){% else %}(off by default, see <a href="{{ url_for('settings', section='replace') }}">settings</a>){% endif %}</span></label>
-  <p class="rpl-msg" data-rpl-msg role="status" hidden><span></span> <button type="button" class="link-btn" data-rpl-again hidden>Read the list again</button></p>
+  <p class="rpl-msg" data-rpl-msg role="status" hidden><span></span> <button type="button" class="link-btn" data-rpl-again hidden>Read the list again</button> <button type="button" class="link-btn" data-rpl-drop hidden></button></p>
   <button type="button" data-rpl-ok>Replace</button>
   <button type="button" class="secondary rpl-cancel-waiting" data-rpl-cancel-waiting hidden></button>
   <button type="button" class="secondary" data-rpl-failed-open hidden></button>
