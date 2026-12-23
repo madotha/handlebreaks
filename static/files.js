@@ -367,7 +367,7 @@
   async function reloadTree(keepPicked) {
     const tree = form.querySelector(".tree");
     const picked = new Set([...form.querySelectorAll('input[name="key"]:checked, input[name="folder"]:checked')].map((i) => i.value));
-    const r = await fetch(`${form.dataset.folderUrl}?path=` + (form.dataset.folderQuery ? "&" + form.dataset.folderQuery : ""));
+    const r = await fetch(`${form.dataset.folderUrl}?path=${encodeURIComponent(form.dataset.root)}` + (form.dataset.folderQuery ? "&" + form.dataset.folderQuery : ""));
     if (!r.ok) { say("Could not load the folders. Reload the page.", "error"); return; }
     const y = window.scrollY;
     tree.style.minHeight = `${tree.offsetHeight}px`;     // the page doesn't shrink (and jump) while folders reload
@@ -543,6 +543,7 @@
     csrf.after(...[...newForm.querySelectorAll(':scope > input[type="hidden"]:not([name="csrf"])')].map((i) => document.importNode(i)));
     form.dataset.folderQuery = newForm.dataset.folderQuery || "";
     form.dataset.version = newForm.dataset.version || "";
+    form.dataset.root = newForm.dataset.root;
     const pageNext = document.querySelector('.page-top input[name="next"]'), newPageNext = doc.querySelector('.page-top input[name="next"]');
     if (pageNext && newPageNext) pageNext.value = newPageNext.value;
     const chips = form.querySelectorAll(".sort-bar a.sort-chip"), newChips = newForm.querySelectorAll(".sort-bar a.sort-chip");

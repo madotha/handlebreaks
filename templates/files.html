@@ -45,6 +45,7 @@
   <aside class="filter-panel" id="filter-panel" data-filter-panel aria-label="Filters">
     <form id="filter-form" class="filter-form" method="get" action="{{ url_for('files') }}" data-filter-form>
       <input type="hidden" name="f" value="1">
+      {% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% endif %}
       {% for k, v in sort.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{# keep the column sort #}
       <div class="fp-head">
         <h2>Filters</h2>
@@ -98,8 +99,8 @@
       <div class="fp-foot">
         <button class="fp-apply" data-filter-apply>Show files</button>
         <noscript><button>Filter</button></noscript>
-        {% if has_defaults and not at_defaults %}<a href="{{ url_for('files', sort='none') }}" title="The filters chosen under Settings → Pages">Reset to default</a>{% endif %}
-        {% if filtered %}<a href="{{ url_for('files', f=1) }}">Clear all</a>{% endif %}
+        {% if has_defaults and not at_defaults %}<a href="{{ url_for('files', sort='none', **place) }}" title="The filters chosen under Settings → Pages">Reset to default</a>{% endif %}
+        {% if filtered %}<a href="{{ url_for('files', f=1, **place) }}">Clear all</a>{% endif %}
       </div>
     </form>
   </aside>
@@ -110,11 +111,13 @@
     <input type="search" name="q" form="filter-form" value="{{ q }}" placeholder="Search name or folder" aria-label="Search" enterkeyhint="search">
   </div>
   <div class="result-line">
+    {% if folder %}<nav aria-label="Folder"><a href="{{ url_for('files', f=1, **filters) }}">All folders</a>{% for name, path in crumbs %} › {% if loop.last %}<strong>{{ name }}</strong>{% else %}<a href="{{ url_for('files', f=1, folder=path, **filters) }}">{{ name }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+    {% if folder_error %}<span class="flash info">{{ folder_error.message }}{% if folder_error.parent %} <a href="{{ url_for('files', f=1, folder=folder_error.parent, **filters) }}">Show the folder above</a>{% endif %}</span>{% endif %}
     <span class="muted">{{ shown|count }} of {{ total|count }} files{% if filtered %} match{% endif %}{% if filtered and at_defaults %} (default filters){% endif %}</span>
     {% for label, url in chips %}<a class="filter-chip" href="{{ url }}" aria-label="Remove filter: {{ label }}" title="Remove this filter">{{ label }}<span aria-hidden="true">×</span></a>{% endfor %}
-    {% if chips|length > 1 %}<a class="small" href="{{ url_for('files', f=1) }}">Clear all</a>{% endif %}
+    {% if chips|length > 1 %}<a class="small" href="{{ url_for('files', f=1, **place) }}">Clear all</a>{% endif %}
   </div>
-  <form id="queue-form" method="post" action="{{ url_for('queue') }}" data-folder-url="{{ url_for('files_folder') }}" data-folder-query="{{ folder_query }}" data-version="{{ folder_version }}">
+  <form id="queue-form" method="post" action="{{ url_for('queue') }}" data-folder-url="{{ url_for('files_folder') }}" data-folder-query="{{ folder_query }}" data-version="{{ folder_version }}" data-root="{{ folder }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ request.full_path }}">
     {% for k, v in filters.items() %}{% for item in (v if v is not string else [v]) %}<input type="hidden" name="{{ k }}" value="{{ item }}">{% endfor %}{% endfor %}

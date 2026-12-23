@@ -697,6 +697,7 @@ def sync_replaces():
                         return False
                     print(f"Replace sync of {folder}: {e}", file=sys.stderr)   # e.g. share offline
                 with closing(db()) as con, con:
+                    enc.touch_files(con)
                     con.executemany("UPDATE files SET added = ? WHERE key = ?",
                                     [(added[j["key"]][0], j["new_key"]) for j in done
                                      if added.get(j["key"]) and added[j["key"]][0] and j.get("new_key")])
@@ -977,6 +978,7 @@ def event_loop():
             enc.apply_config(enc.load_config())
             event_tick()
             enc.settle_pause()                  # end a "Stop all" pause whose files are gone
+            warm_folders()
             if time.monotonic() - pruned > 3600:
                 enc.prune_events()
                 enc.prune_api_log()
@@ -1090,12 +1092,12 @@ def side_shares():
         return _SIDE_SHARES[2]
     with closing(db()) as con:
         counts = {r[0]: r[1:] for r in con.execute(
-            "SELECT substr(key, 1, instr(key, '/') - 1), COUNT(*), SUM(status = 'h265'), "
-            "SUM(status != 'h265' AND video_codec IS NULL), COALESCE(SUM(size), 0) FROM files GROUP BY 1")}
+            "SELECT substr(key, 1, instr(key, '/') - 1), COUNT(*), SUM(status IS 'h265'), "
+            "SUM(status IS NOT 'h265' AND video_codec IS NULL), COALESCE(SUM(size), 0) FROM files GROUP BY 1")}
     rows = []
     for prefix, name in names.items():
         total, good, unknown, size = counts.get(prefix, (0, 0, 0, 0))
-        rows.append({"name": name, "good": good, "unknown": unknown, "other": total - good - unknown,
+        rows.append({"path": prefix, "name": name, "good": good, "unknown": unknown, "other": total - good - unknown,
                      "pct": good * 100 // total if total else None,
                      "title": f"{name}: {good:,} of {total:,} files optimized, {fmt_size(size)}" if total
                               else f"{name}: not scanned yet"})
@@ -1171,6 +1173,9 @@ PUBLIC_ENDPOINTS = {"static", "health", "manifest", "service_worker", "offline",
                     "login_mfa", "oidc_start", "oidc_callback"}
 
 
+SELECTION_ENDPOINTS = {"queue", "replace_preview", "rename_preview", "files_selection"}
+
+
 @app.before_request
 def before():
     g.config_error = None
@@ -1183,6 +1188,8 @@ def before():
     app.permanent_session_lifetime = timedelta(days=session_days() or 1)   # also checked when a cookie is read
     if request.endpoint not in PUBLIC_ENDPOINTS and not signed_in():
         return login_required()
+    if request.endpoint in SELECTION_ENDPOINTS:   # signed in: many ticked files (MAX_CONTENT_LENGTH still applies)
+        request.max_form_parts, request.max_form_memory_size = 50_000, app.config["MAX_CONTENT_LENGTH"]
     if request.method == "POST":
         sent, expected = request.form.get("csrf", ""), session.get("csrf", "")
         if not expected or not secrets.compare_digest(sent, expected):
@@ -1938,7 +1945,7 @@ def cached(name, version, compute):
 
 def natural(name):
     """Sort key that orders "Season 2" before "Season 10"."""
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", name)]
+    return [int(t) if t.isdecimal() else t.lower() for t in re.split(r"(\d+)", name)]
 
 
 CODEC_GROUPS = {"group:good": "Optimized codecs", "group:other": "Other codecs"}
@@ -2152,7 +2159,13 @@ def filter_sql(filters, path=""):
 def db():
     con = enc.connect()
     con.create_function("pylower", 1, str.lower, deterministic=True)   # Unicode-aware, unlike lower()
+    con.create_function("parent", 1, parent, deterministic=True)
     return con
+
+
+def parent(key):
+    """The folder of a key ("share1/A/b.mkv" -> "share1/A"), "" for a share."""
+    return key[:max(key.rfind("/"), 0)]
 
 
 def root_folders():
@@ -2235,11 +2248,11 @@ def tree_level(path, filters, queued, offset=0, sort=None):
         if failed:
             con.execute("CREATE TEMP TABLE failed (key TEXT PRIMARY KEY)")
             con.executemany("INSERT OR IGNORE INTO failed VALUES (?)", [(k,) for k in failed])
-            f_sum = "SUM(status = 'offer' AND key IN (SELECT key FROM failed))"
+            f_sum = "SUM(status IS 'offer' AND key IN (SELECT key FROM failed))"
         for head, count, size, optimized, unknown, in_queue, added, offered, waiting, n_failed in con.execute(
                 f"SELECT substr(key, ?, instr(substr(key, ?), '/') - 1), COUNT(*), COALESCE(SUM(size), 0), "
-                f"SUM(status = 'h265'), SUM(status != 'h265' AND video_codec IS NULL), {q_sum}, MAX(added), "
-                f"SUM(status = 'offer'), SUM(status = 'waiting'), {f_sum} "
+                f"SUM(status IS 'h265'), SUM(status IS NOT 'h265' AND video_codec IS NULL), {q_sum}, MAX(added), "
+                f"SUM(status IS 'offer'), SUM(status IS 'waiting'), {f_sum} "
                 f"FROM files{where}instr(substr(key, ?), '/') > 0 GROUP BY 1", [start, start] + params + [start]):
             folders[head] = {"name": head, "path": f"{path}/{head}" if path else head, "count": count,
                              "size": size, "optimized": optimized, "unknown": unknown, "selectable": count - in_queue,
@@ -2287,19 +2300,9 @@ def activity_version():
     return (cur["key"] if cur else None, size)
 
 
-def level_context(path, filters, queued, offset=0, sort=None, dir_offset=0):
-    """One folder level: a page of subfolders (dir_offset) and a page of files (offset).
-    Large levels are paged so the browser never builds thousands of rows at once."""
-    sort = sort or {}
-    folders, files, total = tree_level(path, filters, queued, offset, sort)
-    nxt = offset + PAGE_SIZE
-    more = url_for("files_folder", path=path, offset=nxt, rows=1, **filters, **sort) if nxt < total else None
-    dir_nxt = dir_offset + FOLDER_PAGE
-    more_dirs = (url_for("files_folder", path=path, dirs=dir_nxt, **filters, **sort)
-                 if path and dir_nxt < len(folders) else None)
-    total_dirs = len(folders)
-    if path:                                    # the top level (shares) is never paged
-        folders = folders[dir_offset:dir_nxt]
+def decorate_files(files):
+    """Add to file rows what the database doesn't know: a finished encode, an open replace, the
+    running encode and a failed last encode."""
     # Finished encodes, for the Replace button. A file whose encode is in the output folder is
     # awaiting review even if the database still says "queued": only the next scan updates
     # that status (the worker doesn't write to the database).
@@ -2327,17 +2330,36 @@ def level_context(path, filters, queued, offset=0, sort=None, dir_offset=0):
         f["encoding"] = bool(cur) and cur["key"] == f["key"]
         r = results.get(f["key"])
         f["failed"] = bool(r and r[0] == "FAIL" and f["status"] == "offer")
+
+
+def level_context(path, filters, queued, offset=0, sort=None, dir_offset=0, folder=""):
+    """One folder level: a page of subfolders (dir_offset) and a page of files (offset).
+    folder: the folder the page shows (/files?folder=), kept in the sort links.
+    Large levels are paged so the browser never builds thousands of rows at once."""
+    sort = sort or {}
+    folders, files, total = tree_level(path, filters, queued, offset, sort)
+    nxt = offset + PAGE_SIZE
+    more = url_for("files_folder", path=path, offset=nxt, rows=1, **filters, **sort) if nxt < total else None
+    dir_nxt = dir_offset + FOLDER_PAGE
+    more_dirs = (url_for("files_folder", path=path, dirs=dir_nxt, **filters, **sort)
+                 if path and dir_nxt < len(folders) else None)
+    total_dirs = len(folders)
+    if path:                                    # the top level (shares) is never paged
+        folders = folders[dir_offset:dir_nxt]
+    decorate_files(files)
     return {"folders": folders, "files": files, "total_files": total, "shown_files": min(nxt, total),
             "more_url": more, "more_dirs_url": more_dirs, "shown_dirs": min(dir_nxt, total_dirs),
             "total_dirs": total_dirs, "filters": filters, "queued": queued,
-            "status_labels": enc.STATUS_LABELS, "sort": sort, "sort_links": sort_links(filters, sort),
+            "status_labels": enc.STATUS_LABELS, "sort": sort,
+            "sort_links": sort_links(filters, sort, **({"folder": folder} if folder else {})),
             "link_args": dict(filters, **sort),      # query of folder URLs: filters + sort
-            "folder_query": urllib.parse.urlencode(dict(filters, **sort), doseq=True)}
+            "folder_query": urllib.parse.urlencode(dict(filters, **sort, **({"folder": folder} if folder else {})), doseq=True)}
 
 
-def sort_links(filters, sort):
-    """Column header links: field -> (URL of the Files page with the next sort state, arrow or "")."""
-    return {field: (url_for("files", f=1, **filters, **next_sort(field, sort)), sort_arrow(field, sort))
+def sort_links(filters, sort, **place):
+    """Column header links: field -> (URL of the Files page with the next sort state, arrow or "").
+    place: folder and sub of the page, kept in the links."""
+    return {field: (url_for("files", f=1, **place, **filters, **next_sort(field, sort)), sort_arrow(field, sort))
             for field in SORT_FIELDS}
 
 
@@ -2346,37 +2368,54 @@ def facet_counts(filters):
     counted with the other filters applied, so a number says how many files that choice shows.
     The last combination is kept until the database changes (the date filters count from now,
     so at most a minute)."""
-    key = (enc.db_version(), json.dumps(filters, sort_keys=True, default=str), tuple(added_filters()),
+    key = (enc.files_version(), json.dumps(filters, sort_keys=True, default=str), tuple(added_filters()),
            int(time.time() // 60))
     return cached("facets", key, lambda: count_facets(filters))
 
 
 def count_facets(filters):
-    def without(key):
-        drop = {key, "from", "to"} if key == "added" else {key}
-        return filter_sql({k: v for k, v in filters.items() if k not in drop})
+    """One pass (one sequential read) over the files that match the search: per codec and status, whether they pass the
+    chosen codecs and statuses, and how many pass each date filter."""
+    def test(*keys):                            # one facet's condition as an SQL expression
+        clause, params = filter_sql({k: filters[k] for k in keys if k in filters})
+        return clause.removeprefix(" WHERE ") or "1", params
     specs = [spec for spec, _ in added_filters()]
     if filters.get("added") not in (None, "custom") and filters["added"] not in specs:
         specs.append(filters["added"])
-    sums, sum_params = [], []
+    codec_ok, params = test("codec")
+    status_ok, more = test("status")
+    params += more
+    added_ok, more = test("added", "from", "to")
+    sums = [f"COALESCE(SUM({added_ok}), 0)"]
+    params += more
     for spec in specs:
-        lo, hi = added_bounds({"added": spec})
-        sums.append("COALESCE(SUM(added >= ? AND added < ?), 0)")
-        sum_params += [lo if lo is not None else -1e18, hi if hi is not None else 1e18]
+        cond, more = filter_sql({"added": spec})
+        sums.append(f"COALESCE(SUM({cond.removeprefix(' WHERE ')}), 0)")
+        params += more
+    clause, more = filter_sql({"q": filters["q"]} if filters.get("q") else {})
     with closing(db()) as con:
-        clause, params = without("codec")
-        codecs = con.execute(f"SELECT COALESCE(video_codec, ?), COUNT(*) FROM files{clause} GROUP BY 1 ORDER BY 2 DESC",
-                             [UNKNOWN_CODEC] + params).fetchall()
-        clause, params = without("status")
-        statuses = dict(con.execute(f"SELECT status, COUNT(*) FROM files{clause} GROUP BY status", params).fetchall())
-        clause, params = without("added")
-        row = con.execute(f"SELECT {', '.join(['COUNT(*)'] + sums)} FROM files{clause}", sum_params + params).fetchone()
+        # The conditions on codec and status are checked once per group. NOT INDEXED: the index on them
+        # would be read together with every row in a random order, which takes twice as long
+        rows = con.execute(
+            f"SELECT COALESCE(video_codec, '{UNKNOWN_CODEC}'), status, {codec_ok}, {status_ok}, n, "
+            f"{', '.join(f'n{i}' for i in range(len(sums)))} FROM (SELECT video_codec, status, COUNT(*) AS n, "
+            f"{', '.join(f'{s} AS n{i}' for i, s in enumerate(sums))} FROM files NOT INDEXED{clause} "
+            "GROUP BY video_codec, status)", params + more).fetchall()
+    codecs, statuses, added = Counter(), Counter(), [0] * (1 + len(specs))
+    for codec, status, c_ok, s_ok, count, matching, *per_spec in rows:
+        if s_ok and matching:
+            codecs[codec] += matching
+        if c_ok and matching:
+            statuses[status] += matching
+        if c_ok and s_ok:
+            added = [a + b for a, b in zip(added, [count] + per_spec)]
+    codecs = codecs.most_common()
     groups = {k: sum(n for c, n in codecs if codec_class(c) == k.split(":")[1]) for k in CODEC_GROUPS}
     singles = [(c, n) for c, n in codecs if c != UNKNOWN_CODEC]
     singles += [(c, 0) for c in filters.get("codec", []) if c not in CODEC_GROUPS and c != UNKNOWN_CODEC
                 and c not in dict(singles)]      # chosen, but no file matches the other filters
     return {"codecs": singles, "unknown": dict(codecs).get(UNKNOWN_CODEC, 0),
-            "groups": groups, "statuses": statuses, "added_any": row[0], "added": dict(zip(specs, row[1:]))}
+            "groups": groups, "statuses": dict(statuses), "added_any": added[0], "added": dict(zip(specs, added[1:]))}
 
 
 def filter_label(key, value, filters):
@@ -2394,8 +2433,8 @@ def filter_label(key, value, filters):
     return f"Added: {added_label(value)[0].lower()}{added_label(value)[1:]}"
 
 
-def filter_chips(filters):
-    """[(label, URL of the page without that value)] for every active filter value."""
+def filter_chips(filters, **place):
+    """[(label, URL of the page without that value)] for every active filter value. place: as in sort_links()."""
     chips = []
     for key in FILTER_KEYS:
         values = filters.get(key)
@@ -2403,7 +2442,7 @@ def filter_chips(filters):
             rest = {k: v for k, v in filters.items() if k != key and not (key == "added" and k in ("from", "to"))}
             if isinstance(values, list) and len(values) > 1:
                 rest[key] = [v for v in values if v != value]
-            chips.append((filter_label(key, value, filters), url_for("files", f=1, **rest)))
+            chips.append((filter_label(key, value, filters), url_for("files", f=1, **place, **rest)))
     return chips
 
 
@@ -2442,18 +2481,18 @@ def files():
     total, total_size, opt_size, codecs, statuses, unscanned = library_summary()
     if not total:
         return empty
-    if filters:
-        with closing(db()) as con:
-            clause, params = filter_sql(filters)
-            shown = con.execute(f"SELECT COUNT(*) FROM files{clause}", params).fetchone()[0]
-    else:
-        shown = total
+    folder = folder_arg("folder")               # the page can show one folder instead of the whole library
+    folder_error = None if not folder or folder_tree(folder)["n"] else folder_missing(folder)
+    if folder_error:
+        folder = ""
+    place = {"folder": folder} if folder else {}
+    shown = folder_tree(folder, filters)["n"]
     queued = enc.pending_keys()
     # Folder contents only change with the database or the queue: the browser keeps loaded
     # folders for this version (files.js), so reopening them after a reload needs no request
     version = folder_version(queued)
-    if filters:
-        level = level_context("", filters, queued, sort=sort)
+    if filters or folder:
+        level = level_context(folder, filters, queued, sort=sort, folder=folder)
     else:                                       # the unfiltered top level is the same until data changes
         level = cached(("top", tuple(sorted(sort.items())), hash(frozenset(queued))), (enc.db_version(), activity_version()),
                        lambda: level_context("", filters, queued, sort=sort))
@@ -2466,7 +2505,8 @@ def files():
         "files.html", total=total, total_size=total_size, shown=shown,
         optimized_share=opt_size / total_size * 100 if total_size else 0,
         q=filters.get("q", ""), codec=filters.get("codec", []), status=filters.get("status", []),
-        filtered=bool(filters), facets=facets, chips=filter_chips(filters),
+        filtered=bool(filters), facets=facets, chips=filter_chips(filters, **place),
+        folder=folder, folder_error=folder_error, crumbs=folder_crumbs(folder), place=place,
         added=filters.get("added", "custom" if request.args.get("added") == "custom" else ""),
         date_from=filters.get("from", ""), date_to=filters.get("to", ""),
         added_ranges=ranges, added_error=added_problem(request.args),
@@ -2485,7 +2525,7 @@ def files_folder():
     offset = max(int(request.args.get("offset", 0) or 0), 0)
     dir_offset = max(int(request.args.get("dirs", 0) or 0), 0)
     ctx = level_context(path, file_filters(request.args), enc.pending_keys(), offset, sort_args(request.args),
-                        dir_offset)
+                        dir_offset, folder_arg("folder"))
     if request.args.get("rows"):
         resp = app.make_response(squeeze(render_template("_file_rows.html", **ctx)))
         resp.headers["X-Next"] = ctx["more_url"] or ""
@@ -2498,6 +2538,574 @@ def files_folder():
 def squeeze(html):
     """Collapse the template's indentation between tags (renders the same, parses faster)."""
     return re.sub(r">\s+<", "> <", html)
+
+
+# ─── Files in panes: folder tree, one folder's content, selection ─────────────
+# The numbers of all folders come from one pass over the files (folder_tree(): grouped by folder,
+# then added up to the parents), without and, if there are filters, with them. Every answer below
+# reads them: a level of the tree, a folder's header, the place of a page in a long file list.
+
+class Recent:
+    """The last few results of slow lookups in the files table, for its current version only."""
+
+    def __init__(self, size):
+        self.size, self.version, self.items, self.lock = size, None, {}, threading.RLock()
+        self.used = -1e9                        # time.monotonic() of the last request (not of warm_folders())
+
+    def refresh(self):
+        version = (enc.files_version(), tuple(enc.SHARE_NAMES.items()))
+        if version != self.version:
+            self.version, self.items = version, {}
+
+    def get(self, key, compute):
+        with self.lock:                         # a second request for the same thing waits for the first
+            self.refresh()
+            if key in self.items:
+                self.items[key] = self.items.pop(key)   # most recently used last
+            else:
+                self.items[key] = compute()
+                while len(self.items) > self.size:
+                    del self.items[next(iter(self.items))]
+            return self.items[key]
+
+
+FOLDER_TREES = Recent(8)
+FOLDER_MARKS = Recent(16)
+FILE_ORDERS = Recent(4)
+
+
+def filter_key(filters):
+    """Cache key of filters (date filters count from now, so at most a minute)."""
+    return json.dumps(filters, sort_keys=True) + (str(int(time.time() // 60)) if filters.get("added") else "")
+
+
+def files_in(path):
+    """FROM of a query limited to a folder: by the key range. With date or status filters SQLite would
+    pick their index and read far more rows than the folder has."""
+    return "files INDEXED BY sqlite_autoindex_files_1" if path else "files"
+
+
+def and_sql(clause, cond):
+    return f"{clause} AND {cond}" if clause else f" WHERE {cond}"
+
+
+def folder_tree(path="", filters=None, extra=None):
+    """The folders from `path` ("" = the library) down with the files that match the filters:
+    {"n": files in all, "sums": {folder: [files, bytes, optimized, not probed, offered, awaiting
+    review, newest "added", files directly in it, bytes optimized]} (each with everything below; with filters or extra only the
+    files, the bytes and the files directly in it), "kids": {folder:
+    its subfolders by name}}. extra: another condition (SQL, parameters)."""
+    filters = filters or {}
+    fkey = (filter_key(filters), repr(extra))
+    with FOLDER_TREES.lock:
+        FOLDER_TREES.refresh()
+        above = path
+        while above:                            # part of a tree that is there already?
+            above = parent(above)
+            tree = FOLDER_TREES.items.get((above, fkey))
+            if tree:
+                return dict(tree, n=tree["sums"].get(path, [0])[0])
+        return FOLDER_TREES.get((path, fkey), lambda: read_tree(path, filters, extra))
+
+
+NO_SUMS = [0] * 9
+
+
+def warm_folders():
+    """Count the folders again soon after files changed (event_loop()), if the Files page was used in the
+    last 10 minutes, so the next click doesn't wait for it."""
+    if time.monotonic() - FOLDER_TREES.used < 600:
+        folder_tree()
+
+
+def read_tree(path, filters, extra):
+    clause, params = filter_sql(filters, path)
+    if extra:
+        clause, params = and_sql(clause, extra[0]), params + list(extra[1])
+    # With filters only the numbers of files and bytes are shown
+    more = "0, 0, 0, 0, 0, COUNT(*), 0" if filters or extra else (
+        "SUM(status IS 'h265'), SUM(status IS NOT 'h265' AND video_codec IS NULL), SUM(status IS 'offer'), "
+        "SUM(status IS 'waiting'), COALESCE(MAX(added), 0), COUNT(*), COALESCE(SUM(CASE WHEN status = 'h265' THEN size END), 0)")
+    with closing(db()) as con:
+        rows = con.execute(f"SELECT parent(key), COUNT(*), COALESCE(SUM(size), 0), {more} "
+                           f"FROM {files_in(path) if path else 'files NOT INDEXED'}{clause} GROUP BY 1", params).fetchall()
+    sums = {r[0]: list(r[1:]) for r in rows}    # (IS: during a first scan files have no status yet)
+    kids, todo = {}, list(sums)
+    for folder in todo:                         # grows: folders that only hold folders
+        if folder != path:
+            above = parent(folder)
+            kids.setdefault(above, []).append(folder)
+            if above not in sums:
+                sums[above] = NO_SUMS[:]
+                todo.append(above)
+    for folder in sorted((f for f in sums if f != path), key=lambda f: -f.count("/")):   # deepest first
+        x, up = sums[folder], sums[parent(folder)]
+        for i in range(6):
+            up[i] += x[i]
+        up[6] = max(up[6], x[6])
+        up[8] += x[8]
+    return {"n": sums.get(path, [0])[0], "sums": sums, "kids": kids, "sorted": set()}
+
+
+def folder_name(path):
+    return path.rsplit("/", 1)[-1] if "/" in path else enc.SHARE_NAMES.get(path, path)
+
+
+def subfolders(tree, path):
+    """Paths of a folder's subfolders, "Season 2" before "Season 10" (shares by their name)."""
+    if path not in tree["sorted"]:              # a new list: another request may be reading the old one
+        tree["kids"][path] = sorted(tree["kids"].get(path, []), key=lambda f: natural(folder_name(f)))
+        tree["sorted"].add(path)
+    return tree["kids"][path]
+
+
+def folder_marks(filters, queued):
+    """Files that match the filters and wait in the queue, or whose last encode failed, per folder
+    (with everything below): ({folder: queued}, {folder: failed})."""
+    def compute():
+        failed = [k for k, (st, _) in enc.load_results().items() if st == "FAIL"]
+        clause, params = filter_sql(filters)
+        out = []
+        with closing(db()) as con:
+            for keys, cond in ((queued, clause), (failed, and_sql(clause, "status = 'offer'"))):
+                con.execute("CREATE TEMP TABLE IF NOT EXISTS picked (key TEXT PRIMARY KEY)")
+                con.execute("DELETE FROM picked")
+                con.executemany("INSERT OR IGNORE INTO picked VALUES (?)", [(k,) for k in keys])
+                count = Counter()
+                for (key,) in con.execute(f"SELECT key FROM picked CROSS JOIN files USING (key){cond}", params):
+                    while key:
+                        key = parent(key)
+                        count[key] += 1
+                out.append(count)
+        return out
+    results = enc.RESULTS_FILE.stat().st_size if enc.RESULTS_FILE.exists() else 0
+    return FOLDER_MARKS.get((filter_key(filters), hash(frozenset(queued)), results), compute)
+
+
+def offline_prefixes():
+    """Key prefixes of the shares that aren't reachable (offline_now() knows their names)."""
+    offline = offline_now()
+    return {p for p, name in enc.SHARE_NAMES.items() if name in offline}
+
+
+def folder_crumbs(path):
+    """[(name, path)] from the share down to the folder itself."""
+    parts = path.split("/") if path else []
+    steps = ["/".join(parts[:i + 1]) for i in range(len(parts))]
+    return [(folder_name(p), p) for p in steps]
+
+
+def folder_counter(path, filters, queued):
+    """A function that returns the numbers of `path` or a folder below it, for a row of the tree or
+    the list and for the header. count, size, optimized, other, unknown, pct and states cover all
+    its files; matches and match_size those the filters show (without filters: all), selectable
+    those of them that aren't queued yet."""
+    FOLDER_TREES.used = time.monotonic()
+    tree = folder_tree(path)
+    sums, found = tree["sums"], folder_tree(path, filters)["sums"] if filters else tree["sums"]
+    in_queue, failed = folder_marks({}, queued)
+    shown_queue = folder_marks(filters, queued)[0] if filters else in_queue
+    offline = offline_prefixes()
+
+    def numbers(folder):
+        count, size, good, unknown, offered, waiting, added, own, _ = sums.get(folder, NO_SUMS)
+        shown = found.get(folder, NO_SUMS)
+        return {"path": folder, "name": folder_name(folder) if folder else "Library", "count": count, "size": size,
+                "optimized": good, "unknown": unknown, "other": count - good - unknown, "added": added, "own": own,
+                "pct": good * 100 // count if count else None, "matches": shown[0], "match_size": shown[1],
+                "own_matches": shown[7], "selectable": shown[0] - shown_queue[folder],
+                "has_folders": bool(tree["kids"].get(folder)), "offline": folder.split("/", 1)[0] in offline,
+                "unscanned": not count,
+                "states": [(n, label) for n, label in ((offered, "offered"), (in_queue[folder], "queued"),
+                                                       (waiting, "to review"), (failed[folder], "failed")) if n]}
+    return numbers
+
+
+FOLDER_ORDER = {"size": 1, "added": 6}          # columns that also sort folders: place in folder_tree()'s sums
+
+
+def folder_level(path, filters, queued, offset=0, sort=None):
+    """A page of a folder's subfolders (folder_counter()): {"folders", "total", "matching" (how many
+    have matches), "prev" and "next" (offsets of the pages around it, or None)}. Folders without
+    a match are included. The shares (path "") are never paged and include those without files."""
+    sort = sort or {}
+    tree = folder_tree(path)
+    paths = subfolders(tree, path)
+    if not path:                                # also shares that weren't scanned yet
+        paths = sorted(set(paths) | set(enc.ROOT_CANDIDATES), key=lambda p: natural(folder_name(p)))
+    sums, field, down = tree["sums"], sort.get("sort"), sort.get("dir") == "desc"
+    if field in FOLDER_ORDER:
+        paths = sorted(paths, key=lambda p: sums.get(p, NO_SUMS)[FOLDER_ORDER[field]], reverse=down)
+    elif field == "status":                     # by optimized share
+        paths = sorted(paths, key=lambda p: sums[p][2] / sums[p][0] if p in sums else 0, reverse=down)
+    elif field == "name" and down:
+        paths = paths[::-1]
+    found = folder_tree(path, filters)["sums"] if filters else sums
+    end = offset + FOLDER_PAGE if path else len(paths)
+    numbers = folder_counter(path, filters, queued)
+    return {"folders": [numbers(p) for p in paths[offset:end]], "total": len(paths),
+            "matching": sum(1 for p in paths if p in found), "shown": min(end, len(paths)),
+            "prev": max(offset - FOLDER_PAGE, 0) if offset else None, "next": end if end < len(paths) else None}
+
+
+def open_tree(path, filters, queued, folder=""):
+    """folder_level() of `path`, and of every folder from there down to `folder` and `folder` itself, so
+    the tree can be shown opened at it: such a folder has its level as "open". A level with many folders starts
+    at the page that holds the one to open ("prev" is set if there are folders before it)."""
+    offset, step = 0, ""
+    if folder and (not path or folder.startswith(path + "/")):
+        step = "/".join(folder.split("/")[:path.count("/") + 2 if path else 1])
+        paths = subfolders(folder_tree(path), path)
+        if path and step in paths:
+            offset = paths.index(step) // FOLDER_PAGE * FOLDER_PAGE
+    level = folder_level(path, filters, queued, offset)
+    for f in level["folders"]:
+        if f["path"] == step and f["has_folders"]:
+            f["open"] = open_tree(step, filters, queued, folder)
+    return dict(level, path=path)
+
+
+# How a file list is sorted (file_page()). By a number: SQLite sorts and cuts the page out.
+NUMBER_ORDER = {"bitrate": "bitrate", "duration": "duration", "size": "size", "added": "added"}
+# By a value many files share: field -> (SQL expression, sort key of a value); None sorts last.
+VALUE_ORDER = {
+    "codec": ("video_codec", lambda v: codec_name(v).lower() if v else None),
+    "resolution": ("CASE WHEN width > 0 AND height > 0 THEN width * height END", lambda v: v),
+    "status": ("status", lambda v: list(enc.STATUS_LABELS).index(v) if v in enc.STATUS_LABELS else len(enc.STATUS_LABELS)),
+}
+FIRST_DIGIT = re.compile(r"\d")
+
+
+def path_order(key):
+    """Sort key of a file: like the folder tree, files of a folder before its subfolders."""
+    parts = key.split("/")
+    return [natural(enc.SHARE_NAMES.get(parts[0], parts[0]))] + [natural(p) for p in parts[1:-1]], natural(parts[-1])
+
+
+def file_page(path, filters, sort, offset, sub):
+    """Keys of one page of the files that match the filters: those directly in `path`, or with sub
+    all below it. Without a sort in the order of the tree, by name by file name. Equal values follow the
+    order of the tree (numbers: of the key). No list is sorted or loaded as a whole."""
+    clause, params = filter_sql(filters, path)
+    if not sub:
+        clause, params = and_sql(clause, "instr(substr(key, ?), '/') = 0"), params + [len(path) + 2 if path else 1]
+    field, down, need = sort.get("sort"), sort.get("dir") == "desc", PAGE_SIZE
+    if field in NUMBER_ORDER:
+        col = NUMBER_ORDER[field]
+        with closing(db()) as con:
+            return [k for (k,) in con.execute(f"SELECT key FROM {files_in(path)}{clause} ORDER BY {col} IS NULL, {col} "
+                                              f"{'DESC' if down else 'ASC'}, key LIMIT ? OFFSET ?", params + [need, offset])]
+    if field == "name" or (not field and not sub):
+        return name_page(path, filters, sub, clause, params, down, offset, need)
+    if field not in VALUE_ORDER:
+        return walk_page(path, filters, None, sub, offset, need)
+    expr, order = VALUE_ORDER[field]
+    def values():                               # [(sort key, [raw values], files)], in the list's order
+        with closing(db()) as con:
+            rows = con.execute(f"SELECT {expr}, COUNT(*) FROM {files_in(path)}{clause} GROUP BY 1", params).fetchall()
+        groups = {}
+        for value, n in rows:
+            group = groups.setdefault(order(value), [[], 0])
+            group[0].append(value)
+            group[1] += n
+        have = sorted((k for k in groups if k is not None), reverse=down)
+        return [groups[k] for k in have + ([None] if None in groups else [])]
+    out = []
+    for raw, n in FILE_ORDERS.get((path, filter_key(filters), sub, field, down), values):
+        if offset >= n:
+            offset -= n
+            continue
+        real = [v for v in raw if v is not None]
+        extra = (f"{expr} IN ({', '.join('?' * len(real))})", real) if real else (f"{expr} IS NULL", [])
+        out += walk_page(path, filters, extra, sub, offset, need - len(out))
+        offset = 0
+        if len(out) >= need:
+            break
+    return out
+
+
+def walk_page(path, filters, extra, sub, offset, need):
+    """Files offset … offset + need of a folder in the order of the tree. The folders' counts say
+    which ones hold them, so only those are read."""
+    tree = folder_tree(path, filters, extra)
+    out = []
+    with closing(db()) as con:
+        def visit(folder, skip):
+            own = tree["sums"][folder][7]
+            if skip < own:
+                clause, params = filter_sql(filters, folder)
+                clause, params = and_sql(clause, "instr(substr(key, ?), '/') = 0"), params + [len(folder) + 2 if folder else 1]
+                if extra:
+                    clause, params = and_sql(clause, extra[0]), params + list(extra[1])
+                keys = sorted((k for (k,) in con.execute(f"SELECT key FROM {files_in(folder)}{clause}", params)),
+                              key=lambda k: natural(k.rsplit("/", 1)[-1]))
+                out.extend(keys[skip:skip + need - len(out)])
+            skip = max(skip - own, 0)
+            for kid in subfolders(tree, folder) if sub else ():
+                if len(out) >= need:
+                    return
+                n = tree["sums"][kid][0]
+                if skip < n:
+                    visit(kid, skip)
+                skip = max(skip - n, 0)
+        if path in tree["sums"]:
+            visit(path, offset)
+    return out
+
+
+def name_page(path, filters, sub, clause, params, down, offset, need):
+    """Files offset … offset + need by file name. natural() starts with the text before the first
+    digit, so the files are put into one group per such text and only the groups on the page are sorted."""
+    def groups():
+        found = {}
+        with closing(db()) as con:
+            for (key,) in con.execute(f"SELECT key FROM {files_in(path)}{clause}", params):
+                start = key.rfind("/") + 1
+                digit = FIRST_DIGIT.search(key, start)
+                found.setdefault(key[start:digit.start() if digit else None].lower(), []).append(key)
+        return [found[k] for k in sorted(found, reverse=down)]
+    out = []
+    for group in FILE_ORDERS.get((path, filter_key(filters), sub, "name", down), groups):
+        if offset < len(group):
+            keys = sorted(sorted(group, key=path_order), key=lambda k: natural(k.rsplit("/", 1)[-1]), reverse=down)
+            out += keys[offset:offset + need - len(out)]
+            if len(out) >= need:
+                break
+        offset = max(offset - len(group), 0)
+    return out
+
+
+def file_rows(keys, path, sub):
+    """Rows of _file_rows.html for these keys; with sub each has the folders between `path` and
+    the file as "where"."""
+    cols = ", ".join(enc.FILE_COLUMNS)
+    with closing(db()) as con:
+        rows = {r[0]: dict(zip(enc.FILE_COLUMNS, r)) for r in con.execute(
+            f"SELECT {cols} FROM files WHERE key IN ({', '.join('?' * len(keys))})", keys)}
+    out = []
+    for key in keys:
+        if key in rows:                         # (a scan may have removed it just now)
+            steps = folder_crumbs(parent(key))[path.count("/") + 1 if path else 0:]
+            out.append(dict(rows[key], name=key.rsplit("/", 1)[-1], folder=parent(key),
+                            where=" › ".join(name for name, _ in steps) if sub else ""))
+    decorate_files(out)
+    return out
+
+
+def include_subfolders(src, filters):
+    """sub=1 / sub=0 from the request; without it subfolders are included while filters or a
+    search are active (their matches are usually further down)."""
+    return src["sub"] == "1" if src.get("sub") in ("0", "1") else bool(filters)
+
+
+def folder_content(path, filters, sort, queued, sub, offset=0, dir_offset=0):
+    """What the page shows for one folder: its numbers ("folder"), a page of its subfolders
+    ("level", not with sub) and a page of files."""
+    folder = folder_counter(path, filters, queued)(path)
+    total = folder["matches"] if sub else folder["own_matches"]
+    level = folder_level(path, filters, queued, dir_offset, sort)
+    files = file_rows(file_page(path, filters, sort, offset, sub), path, sub) if offset < total else []
+    links = link_args(filters, sort)
+    place = {k: v for k, v in (("folder", path), ("sub", links.get("sub"))) if v}
+    query = dict(links, **place)
+    nxt = offset + PAGE_SIZE
+    return {"folder": folder, "crumbs": folder_crumbs(path), "level": level, "sub": sub, "files": files,
+            "total_files": total, "shown_files": min(nxt, total), "filters": filters, "sort": sort, "queued": queued,
+            "more_url": url_for("files_content", offset=nxt, rows=1, **query) if nxt < total else None,
+            "more_dirs_url": url_for("files_content", dirs=level["next"], **query) if level["next"] else None,
+            "sub_url": url_for("files", **dict(query, sub=1)), "status_labels": enc.STATUS_LABELS,
+            "sort_links": sort_links(filters, sort, **place), "link_args": links}
+
+
+def link_args(filters, sort):
+    """Query of links to other folders: the filters, the sort and an explicit sub of this request."""
+    return dict({"sub": request.args["sub"]} if request.args.get("sub") in ("0", "1") else {}, f=1, **filters, **sort)
+
+
+def folder_arg(name):
+    return request.args.get(name, "").strip("/")
+
+
+def number_arg(name):
+    value = request.args.get(name, "")
+    return min(int(value), 10 ** 9) if value.isdecimal() and len(value) < 12 else 0
+
+
+def folder_missing(path):
+    """What to say about a folder without files: {"message", "parent" (nearest folder that exists, "" = library)}."""
+    if path in enc.ROOT_CANDIDATES:
+        return {"message": f"{folder_name(path)} hasn't been scanned yet, so its files aren't known.", "parent": ""}
+    above = parent(path)
+    while above and not folder_tree(above)["n"]:
+        above = parent(above)
+    return {"message": f"The folder “{path.rsplit('/', 1)[-1]}” isn't in the list. It was renamed or removed, "
+                       "or it has no video files.", "parent": above}
+
+
+def pane_answer(template, status=200, **ctx):
+    resp = app.make_response((squeeze(render_template(template, **ctx)), status))
+    resp.headers["X-Version"] = folder_version()
+    return resp
+
+
+@app.route("/files/tree")
+def files_tree():
+    """Folder pane (HTML, _folder_tree.html): the subfolders of `path` ("" = the shares), opened down
+    to `folder` if given; from `offset` on for "Show more folders"."""
+    if g.config_error:
+        abort(409, g.config_error)
+    path, filters, queued, offset = folder_arg("path"), file_filters(request.args), enc.pending_keys(), number_arg("offset")
+    if path and not folder_tree(path)["n"]:
+        return pane_answer("_folder_missing.html", 404, missing=folder_missing(path), link_args=link_args(filters, {}))
+    level = (dict(folder_level(path, filters, queued, offset), path=path) if "offset" in request.args
+             else open_tree(path, filters, queued, folder_arg("folder")))
+    return pane_answer("_folder_tree.html", level=level, filters=filters, current=folder_arg("folder"),
+                       link_args=link_args(filters, sort_args(request.args)))
+
+
+@app.route("/files/content")
+def files_content():
+    """Right side (HTML, _folder_content.html) for `folder`: header, subfolders and files; with
+    sub=1 all files below it. rows=1: only the file rows from `offset` on (next URL in X-Next);
+    dirs=N: only the subfolder rows from N on."""
+    if g.config_error:
+        abort(409, g.config_error)
+    path, filters = folder_arg("folder"), file_filters(request.args)
+    if path and not folder_tree(path)["n"]:
+        return pane_answer("_folder_missing.html", 404, missing=folder_missing(path), link_args=link_args(filters, {}))
+    ctx = folder_content(path, filters, sort_args(request.args), enc.pending_keys(), include_subfolders(request.args, filters),
+                         number_arg("offset"), number_arg("dirs"))
+    if request.args.get("rows"):
+        resp = pane_answer("_file_rows.html", **ctx)
+        resp.headers["X-Next"] = ctx["more_url"] or ""
+        return resp
+    return pane_answer("_folder_rows.html" if ctx["level"]["prev"] is not None else "_folder_content.html", **ctx)
+
+
+def library_numbers():
+    """The line above the list: videos, size, optimized (by size, in %), last scan, shares without a
+    scan and the free space per disk (disk_view()). The same numbers as library_summary()."""
+    sums = folder_tree()["sums"]
+    total, size, optimized = (sums.get("", NO_SUMS)[i] for i in (0, 1, 8))
+    return {"videos": total, "size": size, "optimized_pct": optimized / size * 100 if size else 0,
+            "last_scan": enc.last_scan(), "unscanned": [name for p, name in enc.SHARE_NAMES.items() if p not in sums],
+            "disk": disk_view()}
+
+
+@app.route("/files/view")
+def files_view():
+    """Everything the Files page shows for its URL (same parameters as /files), as JSON with the
+    HTML of its parts: for the page itself and for changes of the filters."""
+    if g.config_error:
+        abort(409, g.config_error)
+    filters, sort = page_filters(request.args), sort_state(request.args, "files")
+    path, missing, queued = folder_arg("folder"), None, enc.pending_keys()
+    pool = ThreadPoolExecutor(1)                # next to the folders: SQLite reads in parallel
+    facets = pool.submit(facet_counts, filters)
+    pool.shutdown(wait=False)
+    everything = folder_tree()
+    if path and path not in everything["sums"]:
+        missing = folder_missing(path)
+        path = missing["parent"]
+    content = folder_content(path, filters, sort, queued, include_subfolders(request.args, filters))
+    facets = facets.result()
+    links = content["link_args"]
+    place = {k: v for k, v in (("folder", path), ("sub", links.get("sub"))) if v}
+    folder = content["folder"]
+    return {
+        "folder": path, "name": folder["name"], "missing": missing, "sub": content["sub"], "version": folder_version(queued),
+        "files": folder["count"], "matches": folder["matches"], "library_files": everything["n"],
+        "library_matches": folder_tree("", filters)["n"], "listed": content["total_files"],
+        "folders": content["level"]["total"], "folders_matching": content["level"]["matching"],
+        "filters": filters, "default_filters": same_filters(filters, default_filters()), "sort": sort,
+        "query": urllib.parse.urlencode(dict(filters, **sort), doseq=True),
+        "chips": [{"label": label, "url": url} for label, url in filter_chips(filters, **place)],
+        "clear_url": url_for("files", f=1, **place), "library_url": url_for("files", **{**links, "sub": 1}),
+        "added_error": added_problem(request.args),
+        "facets": {"codec": {**dict(facets["codecs"]), **facets["groups"], UNKNOWN_CODEC: facets["unknown"]},
+                   "status": {s: n for s, n in facets["statuses"].items() if s},
+                   "added": {"": facets["added_any"], **facets["added"]}},
+        "numbers": squeeze(render_template("_library_numbers.html", numbers=library_numbers())),
+        "tree": squeeze(render_template("_folder_tree.html", level=open_tree("", filters, queued, path), filters=filters,
+                                        current=path, link_args=links)),
+        "content": squeeze(render_template("_folder_content.html", **content)),
+    }
+
+
+def awaiting_keys(con):
+    """Files whose finished encode is in the output folder: the worker leaves them out ("exists")."""
+    encoded = enc.encoded_files(enc.first_existing(enc.ENCODED_CANDIDATES))
+    return [k for (k,) in con.execute("SELECT key FROM files WHERE status IN ('waiting', 'queued')")
+            if Path(k).stem.lower() in encoded] if encoded else []
+
+
+@app.route("/files/selection", methods=["POST"])
+def files_selection():
+    """What a selection holds (JSON), from the same fields as POST /queue: ticked files (`key`), ticked
+    folders (`folder`) and the filters. A ticked folder stands for every file below it that
+    matches the filters, a ticked file for itself, whatever the filters say. Every file counts
+    once: in the topmost ticked folder that holds it, otherwise in the entry of the folder it is in."""
+    if g.config_error:
+        abort(409, g.config_error)
+    filters = file_filters(request.form)
+    keys = list(dict.fromkeys(request.form.getlist("key")))
+    folders = sorted({f.strip("/") for f in request.form.getlist("folder")} - {""}, key=path_order)
+    ticked = set(folders)
+
+    def top(path):                              # the topmost ticked folder at or above a path
+        found = None
+        while path:
+            found = path if path in ticked else found
+            path = parent(path)
+        return found
+    new = lambda kind, path, **more: dict({"kind": kind, "path": path, "name": folder_name(path),
+        "where": " › ".join(n for n, _ in folder_crumbs(path)[:-1]), "files": 0, "size": 0, "queued": 0,
+        "encoded": 0, "optimized": 0}, **more)
+    entries, matching = {}, {}
+    pending = enc.pending_keys()
+    clause, params = filter_sql(filters)
+    with closing(db()) as con:
+        for path in folders:
+            inside = top(path)
+            entry = entries[path] = new("folder", path, inside=inside if inside != path else None)
+            entry["missing"] = not folder_tree(path)["n"]
+            if inside == path:
+                where, values = filter_sql(filters, path)
+                entry["files"], entry["size"], entry["optimized"] = con.execute(
+                    "SELECT COUNT(*), COALESCE(SUM(size), 0), COALESCE(SUM(status = 'h265'), 0) "
+                    f"FROM {files_in(path)}{where}", values).fetchone()
+        # Ticked files, and the ones in the queue or already encoded, looked up by key
+        encoded = [k for k in awaiting_keys(con) if k not in pending]
+        con.execute("CREATE TEMP TABLE picked (key TEXT PRIMARY KEY)")
+        con.executemany("INSERT OR IGNORE INTO picked VALUES (?)", ((k,) for k in {*keys, *pending, *encoded}))
+        rows = {r[0]: r[1:] for r in con.execute("SELECT key, size, status FROM picked CROSS JOIN files USING (key)")}
+        matching = {k for (k,) in con.execute(f"SELECT key FROM picked CROSS JOIN files USING (key){clause}", params)}
+    single = {}                                 # ticked files that no ticked folder holds -> their entry
+    for key in keys:
+        if key in rows and not (key in matching and top(parent(key))):
+            entry = entries.setdefault(("files", parent(key)), new("files", parent(key), hidden=0))
+            single[key] = entry
+            entry["files"] += 1
+            entry["size"] += rows[key][0] or 0
+            entry["optimized"] += rows[key][1] == "h265"
+            entry["hidden"] += key not in matching
+    for field, found in (("queued", pending), ("encoded", encoded)):
+        for key in found:
+            entry = single.get(key) or (entries.get(top(parent(key))) if key in matching else None)
+            if entry and key in rows:
+                entry[field] += 1
+    # Selected files per folder, for the numbers in the tree; none for folders inside a ticked one
+    below = Counter()
+    for entry in entries.values():
+        path = entry["path"]
+        while path and entry["files"]:
+            if top(path) in (None, path):
+                below[path] += entry["files"]
+            path = parent(path)
+    out = sorted(entries.values(), key=lambda e: (path_order(e["path"] + "/"), e["kind"] == "files"))
+    total = {k: sum(e[k] for e in out) for k in ("files", "size", "queued", "encoded", "optimized")}
+    return dict(total, to_queue=total["files"] - total["queued"], unknown=sum(1 for k in keys if k not in rows),
+                entries=out, below=below)
 
 
 def safe_next(default):
@@ -2532,7 +3140,7 @@ def select_files(keys, folders, filters, statuses=None):
             if statuses:
                 clause += (" AND " if clause else " WHERE ") + f"status IN ({', '.join('?' * len(statuses))})"
                 params = params + list(statuses)
-            found = [k for (k,) in con.execute(f"SELECT key FROM files{clause}", params)] if folder else []
+            found = [k for (k,) in con.execute(f"SELECT key FROM {files_in(folder)}{clause}", params)] if folder else []
             if not found:
                 bad.append(folder)
             out += sorted(found, key=natural)
@@ -2563,6 +3171,8 @@ def queue():
     keys, unknown, bad_folders = select_files(request.form.getlist("key"),
                                               [f.strip("/") for f in request.form.getlist("folder")],
                                               file_filters(request.form))
+    # A ticked folder may have no match any more after the filters changed: nothing of it is queued
+    bad_folders = [f for f in bad_folders if not f or not folder_tree(f)["n"]]
     if unknown:                                 # only files from the last scan can be queued
         return back("Unknown file selected. Scan again and retry.", "error", 400)
     if bad_folders:

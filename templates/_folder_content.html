@@ -1,0 +1,34 @@
+{# Right side of the Files page (/files/content): one folder's header, its subfolders and its own
+   files, or with "Include subfolders" (sub) all files below it. #}
+{% from "_icons.html" import icon %}
+{% from "_file_head.html" import file_head %}
+<section class="folder-view{{ ' offline' if folder.offline }}" data-folder="{{ folder.path }}" data-sub="{{ sub|int }}">
+  <header class="fv-head">
+    {# The library itself can't be ticked in a form: its box stands for the boxes of the shares #}
+    <input type="checkbox" {% if folder.path %}name="folder" value="{{ folder.path }}"{% else %}data-select-library{% endif %} data-count="{{ folder.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ folder.name }}"{% if not folder.selectable %} disabled data-locked{% endif %}>
+    <div class="fv-title">
+      {% if folder.path %}<nav class="fv-crumbs" aria-label="Folder"><a href="{{ url_for('files', **link_args) }}" data-folder-link="">Library</a>{% for name, path in crumbs[:-1] %} <span aria-hidden="true">›</span> <a href="{{ url_for('files', folder=path, **link_args) }}" data-folder-link="{{ path }}">{{ name }}</a>{% endfor %}</nav>{% endif %}
+      <h2>{{ folder.name|wbr }}</h2>
+      {% if folder.offline %}<span class="ft-offline" title="Its files are listed as last scanned">Not reachable</span>{% endif %}
+      <p class="fv-info">
+        {%- if filters -%}{{ folder.matches|count }} of {{ folder.count|count }} files match{% if folder.matches %} · {{ folder.match_size|size }}{% endif %}{% if level.total %} · in {{ level.matching|count }} of {{ level.total|count }} folders{% endif %}
+        {%- else -%}{% for n, label in folder.states %}{{ n|count }} {{ label }} · {% endfor %}{{ folder.optimized|count }} of {{ folder.count|count }} optimized · {{ folder.size|size }}{% endif -%}
+      </p>
+    </div>
+    {% if folder.count %}<span class="opt-bar" aria-hidden="true">{% for part, n in [('good', folder.optimized), ('other', folder.other), ('unknown', folder.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
+    <strong class="fv-pct">{{ folder.pct }} %</strong>{% endif %}
+    {% if folder.path %}<button class="icon-btn icon-lg" formaction="{{ url_for('start_scan') }}" name="path" value="{{ folder.path }}" data-scan-path data-files="{{ folder.count }}" aria-label="Scan this folder again" data-tip="Scan this folder again (re-reads its files with ffprobe)">{{ icon('refresh') }}</button>{% endif %}
+  </header>
+  {% if not sub and level.folders %}<ul class="fr-list" data-folder-rows>{% include "_folder_rows.html" %}</ul>{% endif %}
+  {% if files %}
+  <div class="table-wrap files-level">
+    <table data-resizable="files">
+      {{ file_head(sort_links) }}
+      <tbody>{% include "_file_rows.html" %}</tbody>
+    </table>
+    {% if more_url %}<button type="button" class="secondary" data-more="{{ more_url }}">Show more <span data-more-label>({{ shown_files|count }} of {{ total_files|count }})</span></button>{% endif %}
+  </div>
+  {% elif sub or not level.folders %}<p class="empty">{{ 'No file here matches the filters.' if filters else 'No files here.' }}</p>
+  {% elif folder.matches %}<p class="muted small fv-note">No {{ 'matching ' if filters }}files directly in {{ folder.name }}. <a href="{{ sub_url }}" data-include-sub>Include subfolders</a> to list {{ 'the ' ~ folder.matches|count ~ ' matching files' if filters else 'all ' ~ folder.count|count ~ ' files' }} here.</p>
+  {% endif %}
+</section>

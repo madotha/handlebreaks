@@ -7,11 +7,11 @@
   {% set is_queued = f.key in queued and not f.encoded and not f.encoding %}
   {% set st = 'encoding' if f.encoding else 'queued' if is_queued else f.status %}
   {% set st_label = 'Encoding' if f.encoding else status_labels['queued'] if is_queued else 'Awaiting review' if f.status == 'waiting' else status_labels.get(f.status, f.status) %}
-  <tr>
+  <tr data-id="{{ f.key }}">
     <td class="sel"><input type="checkbox" name="key" value="{{ f.key }}" aria-label="Select {{ f.name }}" {% if is_queued %}disabled data-locked title="Already queued"{% endif %}></td>
     <td class="sel"><button class="icon-btn" formaction="{{ url_for('start_scan') }}" name="path" value="{{ f.key }}" data-scan-path
           aria-label="Scan this file again" data-tip="Scan this file again (re-reads it with ffprobe)">{{ icon('refresh') }}</button></td>
-    <td class="name" title="{{ f.key }}">{{ f.name|wbr }}</td>
+    <td class="name{{ ' entry' if f.where }}" title="{{ f.key }}">{% if f.where %}<span class="entry-where">{{ f.where|wbr }}</span><span class="entry-file">{{ f.name|wbr }}</span>{% else %}{{ f.name|wbr }}{% endif %}</td>
     <td class="c-codec">{% if f.video_codec %}<span class="codec codec-{{ codec_class(f.video_codec) }}" title="{{ f.video_codec }}">{{ f.video_codec|codec_label }}</span>{% elif f.probe_error %}<span class="muted" title="{{ f.probe_error }}">Error</span>{% else %}<span class="muted">–</span>{% endif %}</td>
     {{ res_cell(f, '') }}
     {{ bitrate_cell(f, 'Original', 'num') }}

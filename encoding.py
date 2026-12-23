@@ -605,6 +605,32 @@ def db_version():
     return tuple(out)
 
 
+def touch_files(con):
+    """Note in the open transaction that the files table changes (files_version()). Everything that
+    writes to the table calls it."""
+    con.execute("INSERT OR REPLACE INTO meta VALUES ('files_rev', ?)", (str(time.time_ns()),))
+
+
+_FILES_VERSION = [None, None, 0.0]              # db_version(), files_rev and time of the answer
+FILES_VERSION_KEEP = 60
+
+
+def files_version():
+    """Changes when the files table changes. db_version() also changes with every notification, encode
+    result or API request, which would throw away what the web UI computed from the files.
+    For writers that don't call touch_files() (an older version), the answer also changes
+    FILES_VERSION_KEEP seconds after the last one if the database changed at all."""
+    db, now = db_version(), time.monotonic()
+    seen, rev, since = _FILES_VERSION
+    if db != seen:
+        new = get_meta("files_rev")
+        if seen is None or new != rev or now - since > FILES_VERSION_KEEP:
+            since = now
+        _FILES_VERSION[:] = [db, new, since]
+        rev = new
+    return rev, since
+
+
 def load_state():
     with closing(connect()) as con:
         meta = dict(con.execute("SELECT key, value FROM meta"))
@@ -646,6 +672,7 @@ def save_files(infos, prefixes=None, path=None):
     """Replace the inventory with infos; with prefixes, only the rows of those shares;
     with path, only the rows of that file or folder."""
     with closing(connect()) as con, con:
+        touch_files(con)
         if path:
             con.execute("DELETE FROM files WHERE key = ? OR (key >= ? AND key < ?)",
                         (path, path + "/", path + "0"))
@@ -1052,6 +1079,7 @@ def unwait(keys):
     again (or skipped, if they were skipped); the next scan classifies them completely."""
     skipped = set(load_state()["skipped"])
     with closing(connect()) as con, con:
+        touch_files(con)
         con.executemany("UPDATE files SET status = ? WHERE key = ? AND status = 'waiting'",
                         [("skipped" if k in skipped else "offer", k) for k in keys])
 
@@ -2063,6 +2091,7 @@ def save_checkpoint(infos):
     scan then finds them in the cache and resumes."""
     cols = [c for c in FILE_COLUMNS if c not in ("key", "status")]
     with closing(connect()) as con, con:
+        touch_files(con)
         con.executemany(
             f"INSERT INTO files (key, {', '.join(cols)}) VALUES (?, {', '.join('?' * len(cols))}) "
             f"ON CONFLICT(key) DO UPDATE SET {', '.join(f'{c} = excluded.{c}' for c in cols if c != 'added')}",
@@ -2676,6 +2705,7 @@ def reorder_queued(order):
 def unqueue_status(keys):
     """Show files that left the queue as offered (or skipped) again."""
     with closing(connect()) as con, con:
+        touch_files(con)
         skipped = {k for (k,) in con.execute("SELECT key FROM skipped")}
         con.executemany("UPDATE files SET status = ? WHERE key = ? AND status = 'queued'",
                         [("skipped" if k in skipped else "offer", k) for k in keys])
@@ -2840,6 +2870,7 @@ def write_batch(keys, preset=None):
     tmp.write_text("".join(f"{k}\t{preset}\n" if preset else f"{k}\n" for k in chosen), encoding="utf-8")
     os.replace(tmp, batch)                       # only now does the worker see the batch
     with closing(connect()) as con, con:         # show them as queued before the next scan
+        touch_files(con)
         con.executemany("UPDATE files SET status = 'queued' WHERE key = ?", [(k,) for k in chosen])
     return chosen
 

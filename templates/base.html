@@ -38,9 +38,9 @@
       <h2 id="side-shares-title">Library · optimized</h2>
       <ul>
         {% for s in share_rows %}
-        <li title="{{ s.title }}"><span class="ss-name">{{ s.name }}</span>
+        <li title="{{ s.title }}"><a href="{{ url_for('files', folder=s.path) }}"{% if request.endpoint == 'files' and request.args.get('folder', '').split('/')[0] == s.path %} aria-current="true"{% endif %}><span class="ss-name">{{ s.name }}</span>
           <span class="opt-bar" aria-hidden="true">{% for part in ('good', 'other', 'unknown') if s[part] %}<span class="viz-{{ part }}" style="flex: {{ s[part] }} 0 0"></span>{% endfor %}</span>
-          <span class="ss-pct">{{ s.pct ~ ' %' if s.pct is not none else '–' }}</span></li>
+          <span class="ss-pct">{{ s.pct ~ ' %' if s.pct is not none else '–' }}</span></a></li>
         {% endfor %}
       </ul>
     </section>

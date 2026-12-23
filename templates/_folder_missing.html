@@ -1,0 +1,5 @@
+{# Answer of /files/tree and /files/content (status 404) for a folder that isn't in the list. #}
+<div class="empty" data-folder-missing data-parent="{{ missing.parent }}">
+  <p>{{ missing.message }}</p>
+  <p><a href="{{ url_for('files', **dict({'folder': missing.parent} if missing.parent else {}, **link_args)) }}" data-folder-link="{{ missing.parent }}">{{ 'Show the folder above' if missing.parent else 'Show the library' }}</a></p>
+</div>

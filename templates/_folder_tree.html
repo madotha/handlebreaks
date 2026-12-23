@@ -1,0 +1,26 @@
+{# One level of the folder pane of the Files page (/files/tree), with the levels below it that are
+   open. Folders without a match stay in the list (.no-match). #}
+{% from "_icons.html" import icon %}
+{% macro level_list(level, filters, current, link_args) %}
+<ul class="ft-level" data-tree-level="{{ level.path }}">
+  {% if level.prev is not none %}<li class="ft-more"><button type="button" class="secondary" data-tree-more="{{ url_for('files_tree', path=level.path, offset=level.prev, **link_args) }}" data-where="before">Show earlier folders</button></li>{% endif %}
+  {% for f in level.folders %}
+  <li class="ft-item{{ ' no-match' if not f.matches }}{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}">
+    <div class="ft-row">
+      {% if f.has_folders %}<button type="button" class="icon-btn ft-toggle" data-tree-toggle aria-expanded="{{ 'true' if f.open else 'false' }}" aria-label="Subfolders of {{ f.name }}">{{ icon('chevron') }}</button>{% else %}<span class="ft-toggle" aria-hidden="true"></span>{% endif %}
+      <input type="checkbox" name="folder" value="{{ f.path }}" data-count="{{ f.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ f.name }}"{% if not f.selectable %} disabled data-locked{% endif %}>
+      <a class="ft-name" href="{{ url_for('files', folder=f.path, **link_args) }}" data-folder-link="{{ f.path }}"{% if f.path == current %} aria-current="true"{% endif %}>{{ f.name|wbr }}</a>
+      <span class="ft-picked" data-picked hidden></span>
+      {% if f.offline %}<span class="ft-offline" title="This share isn't reachable at the moment">Not reachable</span>{% endif %}
+      {% if filters %}<span class="ft-matches">{% if f.matches %}{{ f.matches|count }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">no match</span>{% endif %}</span>
+      {% elif f.unscanned %}<span class="ft-pct muted" title="Not scanned yet">–</span>
+      {% else %}<span class="opt-bar" aria-hidden="true">{% for part, n in [('good', f.optimized), ('other', f.other), ('unknown', f.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
+      <span class="ft-pct" title="{{ f.optimized|count }} of {{ f.count|count }} optimized">{{ f.pct }} %</span>{% endif %}
+    </div>
+    {% if f.open %}{{ level_list(f.open, filters, current, link_args) }}{% endif %}
+  </li>
+  {% endfor %}
+  {% if level.next is not none %}<li class="ft-more"><button type="button" class="secondary" data-tree-more="{{ url_for('files_tree', path=level.path, offset=level.next, **link_args) }}" data-where="after">Show more folders <span>({{ level.shown|count }} of {{ level.total|count }})</span></button></li>{% endif %}
+</ul>
+{% endmacro %}
+{{ level_list(level, filters, current, link_args) }}

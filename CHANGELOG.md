@@ -8,7 +8,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ## [Unreleased]
 
 ### Added
-- The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left.
+- The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files; the page of a folder has its own address that can be bookmarked.
 - Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
 - Windows, menus and notifications open and close with short animations, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
 - Status: the running encode is one large block with its preset and the original's codec, resolution, bitrate and size. Without an encode it says why: queue empty, paused, or the worker waits.
@@ -24,6 +24,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
 
 ### Fixed
+- Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
+- Files: during the first scan of a library, the page could fail to load.
 - Status: leaving the page during a live update caused an unhandled "Load failed" error in Safari.
 
 ## [4.13.1] - 2026-12-18
