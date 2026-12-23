@@ -232,7 +232,7 @@
   /* Preset editor: tips like the yellow tooltips, square marks, plain section titles */
   & .tip-text { border: 1px solid #000; border-radius: 0; background: #ffffe1; color: #000; }
   & .chg-dot, & .ed-field.changed > :is(.label-line, .check-line)::after { border-radius: 0; background: var(--navy); box-shadow: none; }
-  & .tab-panel h3.field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
+  & .tab-panel .field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
   & .editor-tabs-bar { border-radius: 0; }
   & .side { background: #fff; border: 0; border-radius: 0; box-shadow: var(--in); }
 

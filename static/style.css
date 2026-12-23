@@ -883,6 +883,12 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .files-level { --actions-w: 6.6rem; }
 .files-level th.actions { width: 1px; }                         /* as narrow as its buttons (fixed widths: columns.js) */
 .files-level td.actions { padding-left: 0; text-align: right; }
+@media (min-width: 721px) { @container list (max-width: 58.75rem) {      /* little room: at most two of a row's three buttons side by side */
+  .files-level { --actions-w: 4.6rem; }
+  .files-level th.actions { min-width: 4.3rem; }
+  .files-level td.actions { white-space: normal; }
+  .files-level th[data-col="file"] { min-width: 10.6rem; }
+} }
 .queue-table :is(th, td).num:not([class*="c-"]) { width: 2rem; padding-inline: .2rem; text-align: right; }
 .files-level th[data-col="resolution"], .files-level th[data-col="duration"] { --col-min: 4.8rem; }
 .queue-table th.col-rest { --col-min: 3.5rem; text-align: right; }
@@ -1056,8 +1062,8 @@ textarea.json { width: 100%; min-height: 28rem; font: .8rem/1.45 ui-monospace, S
 .ed-field.changed > :is(.label-line, .check-line)::after { margin-left: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Sections of a tab: small headings */
-.tab-panel h3.field-group { margin: .5rem 0 .75rem; padding: 0; border: 0; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.tab-panel > .field-section:first-child > h3.field-group { margin-top: .2rem; }
+.tab-panel .field-group { margin: .5rem 0 .75rem; padding: 0; border: 0; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tab-panel > .field-section:first-child > .field-group { margin-top: .2rem; }
 .label-line { display: flex; align-items: center; gap: .3rem; margin-bottom: .35rem; }
 .label-line label { margin-bottom: 0; }
 .check-line { display: flex; align-items: center; gap: .3rem; }
@@ -1446,7 +1452,9 @@ html.panel-gutter { scrollbar-gutter: stable; }
     padding: .45rem .4rem .5rem; border-bottom: 1px solid var(--border); }
   .files-level tr:last-child { border-bottom: 0; }
   .files-level td { display: none; border: 0; padding: 0; white-space: nowrap; background: none !important; }
-  .files-level td.sel:first-child { display: block; grid-area: 1 / 1; width: auto; }
+  .files-level td.sel:first-child { display: block; grid-area: 1 / 1; width: auto; position: relative; }
+  .files-level td.sel:first-child::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--tap); height: var(--tap); transform: translate(-50%, -50%); }     /* a tap on the cell ticks its box (rangeselect.js) */
+  .files-level td.sel:first-child > input { position: relative; z-index: 1; }
   .files-level td.name { display: block; grid-area: 1 / 2 / 2 / -1; min-width: 0; font-size: .85rem; font-weight: 400; cursor: pointer; white-space: normal; }
   .files-level tr:is(.expanded, :has(td.actions > :not(.row-scan))) td.name { grid-column: 2 / 4; }
   .files-level tr:not(.expanded) .row-scan { display: none; }
@@ -1650,9 +1658,10 @@ code.copyable { display: block; padding: .5rem .65rem; margin: .35rem 0; overflo
 .api-token-value { font-size: .9rem; }
 .api-tokens, .api-ref { width: 100%; }
 .api-tokens td, .api-ref td { vertical-align: top; white-space: normal; }
-.api-tokens :is(th, td) { padding-inline: .45rem; }
-.api-tokens td.name { min-width: 7.5rem; }
-.api-tokens td.api-scopes { min-width: 7.5rem; overflow-wrap: anywhere; }
+.api-tokens :is(th, td) { padding-inline: .35rem; }
+.api-tokens td.name { min-width: 7rem; }
+.api-tokens td:last-child:has(.token-edit) { min-width: 9.8rem; }      /* its fold and button side by side: browsers count them a little too narrow */
+.api-tokens td.api-scopes { min-width: 6.5rem; overflow-wrap: anywhere; }
 .api-tokens time { white-space: nowrap; }
 .settings-main .hint + .table-wrap, .settings-main .table-wrap + form { margin-top: .7rem; }
 .api-tokens td.nowrap, .api-ref td.nowrap { white-space: nowrap; }
@@ -1661,7 +1670,7 @@ code.copyable { display: block; padding: .5rem .65rem; margin: .35rem 0; overflo
   .api-tokens, .api-tokens tbody, .api-tokens tr, .api-tokens td,
   .api-ref, .api-ref tbody, .api-ref tr, .api-ref td { display: block; width: auto; }
   .api-tokens tr, .api-ref tr { padding: .6rem 0; border-bottom: 1px solid var(--border); }
-  .api-tokens td, .api-ref td { border: 0; padding: .15rem 0; min-width: 0; }
+  .api-tokens td, .api-ref td { border: 0; padding: .15rem 0; min-width: 0 !important; }
   .api-tokens td.nowrap, .api-ref td.nowrap { white-space: normal; }
   .api-tokens .phone-label { display: inline; color: var(--muted); }
 }
@@ -1711,11 +1720,11 @@ input.medium { max-width: 26rem; }
   .rpl-nav { gap: 0; }
   input[type=checkbox], input[type=radio] { width: 1.3rem; height: 1.3rem; }
   label.check, label.inline, .select-all-phone, .fp-opt, .view-tabs :is(a, button) { min-height: var(--tap); }
-  .info-btn, .sort-chip { position: relative; }
+  .info-btn, .sort-chip, .row-btn, .filter-chip, .chips-link { position: relative; }
   .link-btn { min-height: var(--tap); }
   .sort-chip { min-height: 2.4rem; }
   .info-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--tap); height: var(--tap); transform: translate(-50%, -50%); }
-  .sort-chip::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--tap); transform: translateY(-50%); }
+  :is(.sort-chip, .row-btn, .filter-chip, .chips-link)::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--tap); transform: translateY(-50%); }
   .editor-tabs button { min-height: var(--tap); }
   .preset-list td a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; }
   details:not(.share-card) > summary { padding-block: .75rem; }   /* 44 px tall */

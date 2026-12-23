@@ -17,7 +17,7 @@
     {% if f.kind == 'bool' %}
       <div class="check-line"><label class="check"><input type="checkbox" id="{{ id }}" name="{{ name }}" value="1" data-field="{{ f.key }}" {% if f.value %}checked{% endif %}> {{ f.label }}{{ ignored(f) }}</label>{{ info(f) }}</div>
     {% else %}
-      <div class="label-line"><label for="{{ id }}">{{ f.label }}{{ ignored(f) }}</label>{{ info(f) }}</div>
+      <div class="label-line">{% if f.kind == 'multi' %}<span class="field-label" id="{{ id }}">{{ f.label }}{{ ignored(f) }}</span>{% else %}<label for="{{ id }}">{{ f.label }}{{ ignored(f) }}</label>{% endif %}{{ info(f) }}</div>
       {% if f.kind == 'select' %}
         <select id="{{ id }}" name="{{ name }}" data-field="{{ f.key }}"{% if f.option_tips %} data-option-tips='{{ f.option_tips|tojson }}'{% endif %}
                 {% if f.depends %}data-depends="{{ f.depends }}" data-map='{{ f.dmap|tojson }}' data-current="{{ '' if f.value is none else f.value }}"{% endif %}>
@@ -25,7 +25,7 @@
         </select>
         {% if f.option_tips %}<p class="option-tip" data-option-tip hidden></p>{% endif %}
       {% elif f.kind == 'multi' %}
-        <div class="checks-row">
+        <div class="checks-row" role="group" aria-labelledby="{{ id }}">
           {% for v, l in f.options %}<label class="check"{% if f.option_tips.get(v) %} data-tip="{{ f.option_tips[v] }}"{% endif %}><input type="checkbox" name="{{ name }}" value="{{ v }}" {% if v in (f.value or []) %}checked{% endif %}> {{ l }}</label>{% endfor %}
         </div>
       {% elif f.kind in ('int', 'float') %}
@@ -101,12 +101,12 @@
       {% if tab == 'More' %}<p class="hint">Settings of this preset without an editor field, e.g. from a newer HandBrake.</p>{% endif %}
       {% for group, fields in sections %}
         <div class="field-section" data-section>
-          {% if group %}<h3 class="field-group">{{ group }}</h3>{% endif %}
+          {% if group %}<h2 class="field-group">{{ group }}</h2>{% endif %}
           <div class="grid-3">{% for f in fields %}{{ field(f, f.key) }}{% endfor %}</div>
         </div>
       {% endfor %}
       {% if tab == 'Audio' %}
-        <h3 class="field-group">Tracks</h3>
+        <h2 class="field-group">Tracks</h2>
         <p class="hint">One entry per output track. The first matching source track uses track 1, and so on.</p>
         <input type="hidden" name="audio-tracks" value="{{ tracks|length }}" data-track-count>
         <div data-tracks>{% for t in tracks %}{{ track(t, loop.index0, loop.index0) }}{% endfor %}</div>

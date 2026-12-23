@@ -10,8 +10,8 @@
 //   Phones stack the rows and ignore the widths.
 // - Shown columns: the Columns menu (rendered into [data-col-menu="name"]) hides columns;
 //   th[data-hidden-default] are hidden until the user chooses, data-col="file" always stays.
-//   th[data-needs="900"] is hidden while the table's frame is narrower than that (px, wide screens
-//   only), also until the user chooses; the menu then offers "Choose by width" to go back to it.
+//   th[data-needs="900"] is hidden while the table's frame is narrower than that (px at the normal
+//   text size, wide screens only), also until the user chooses; the menu then offers "Choose by width" to go back to it.
 // - data-widths-from="1120": below that page width the table has fewer columns (Status), so the
 //   widths rest and the handles are hidden. "columnschange" on document: other columns are shown.
 // Everything is applied by one generated stylesheet per name, so rows and tables loaded later
@@ -55,7 +55,7 @@
   function autoHide(g, table) {
     const wrap = g.auto && table.closest(".table-wrap");
     if (!wrap || !wrap.clientWidth) return;
-    const hide = desktop.matches ? Object.keys(g.needs).filter((c) => wrap.clientWidth < g.needs[c]) : [];
+    const hide = desktop.matches ? Object.keys(g.needs).filter((c) => wrap.clientWidth < g.needs[c] * remPx() / 16) : [];
     if (hide.length === g.hidden.size && hide.every((c) => g.hidden.has(c))) return;
     g.hidden = new Set(hide);
     render(g);

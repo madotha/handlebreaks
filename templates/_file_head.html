@@ -1,7 +1,7 @@
 {# Header row of the file table of the Files page (and of the hidden table that defines the columns of
    the Columns menu). data-col: columns that can be resized and hidden (static/columns.js), data-needs:
    the width of the list in px from which a column shows by itself; the file name takes the rest. #}
-{% set needs = {'added': 980, 'duration': 900, 'resolution': 790, 'bitrate': 730} %}
+{% set needs = {'added': 1010, 'duration': 900, 'resolution': 790, 'bitrate': 730} %}
 {% macro file_head(sort_links) -%}
 <thead><tr><th class="sel"><span class="visually-hidden">Select</span></th>
   {%- for field, label, cls in [('name', 'File', 'col-rest'), ('codec', 'Codec', ''), ('resolution', 'Resolution', ''), ('bitrate', 'Bitrate', 'num'), ('duration', 'Duration', ''), ('size', 'Size', 'num'), ('added', 'Added', ''), ('status', 'Status', '')] -%}

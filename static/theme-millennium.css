@@ -228,7 +228,7 @@
   /* Preset editor: tips like the yellow tooltips, plain section titles */
   & .tip-text { border: 1px solid #000; border-radius: 3px; background: #ffffe1; color: #000; }
   & .chg-dot, & .ed-field.changed > :is(.label-line, .check-line)::after { background: #f39c12; box-shadow: inset 0 0 0 1px #8a5200; }
-  & .tab-panel h3.field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
+  & .tab-panel .field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
   & .side { border-color: #b9b7a6; background: #fff; }
 
   /* ─── Files: a tree with blue plus/minus boxes, the shown folder selected ─── */

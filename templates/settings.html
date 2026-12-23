@@ -286,7 +286,7 @@
                   <div class="field"><label>Allowed addresses</label><input name="allowed" value="{{ t.allowed|join(' ') }}" placeholder="any"></div>
                   <button class="secondary">Save</button>
                 </form></details>
-              <form method="post" action="{{ url_for('api_token_revoke', tid=t.id) }}" class="inline-form" onsubmit="return confirm('Revoke the token {{ t.name }}? Programs using it stop working.')">
+              <form method="post" action="{{ url_for('api_token_revoke', tid=t.id) }}" class="inline-form" onsubmit="return confirm({{ ('Revoke the token ' ~ t.name ~ '? Programs using it stop working.')|tojson|forceescape }})">
                 <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary danger">Revoke</button></form>
             {% endif %}</td>
           </tr>
