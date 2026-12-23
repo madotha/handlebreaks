@@ -191,7 +191,6 @@
 
   /* ─── Tabs: property sheet tabs with an orange top edge on the current one ─── */
   & .view-tabs, & .editor-tabs { align-items: flex-end; padding: 0; border-radius: 0; background: #fff; box-shadow: inset 0 -1px #919b9c; gap: 1px; }
-  & .tabs-line > .view-tabs { flex: 1; }
   & .view-tabs a, & .editor-tabs button { color: #000; margin: 3px 0 0; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0;
     background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5); font-weight: 400; }
   & .view-tabs a:hover, & .editor-tabs button:hover:not(:disabled) { color: #000; background: linear-gradient(180deg, #fff, #f3f3ef 60%, #e3e1d5);
@@ -200,6 +199,18 @@
     background: #fcfcfe; font-weight: 700; border-top-color: #e68b2c; box-shadow: inset 0 2px #ffc83c; }
   & .editor-tabs button.active .i { color: var(--pane); }
   & .view-tabs a[aria-current] .tab-count { background: var(--sel); color: #fff; }
+
+  /* ─── Status: the running encode in dark text on the theme's own surface, bars like everywhere ─── */
+  & .hero { --h-text: var(--text); --h-line: #d0d0bf; --focus: #000; border: 1px solid #b9b7a6; border-radius: var(--radius); }
+  & .hero[data-state="held"] { --hero-bar: #8a8a7c; }
+  & .hero-label, & .hero-stats dt, & .run-divider strong { text-transform: none; letter-spacing: 0; font-size: .85rem; font-weight: 700; }
+  & .hero-label, & .hero-line, & .hero-stats dt { color: var(--pane); }
+  & .hero-note { background: #f3f2ea; border: 1px solid #d0d0bf; border-radius: 3px; }
+  & button.hero-stop { background: var(--xp-btn); color: var(--err); border-color: #003c74; box-shadow: none; font-weight: 700; }
+  & button.hero-stop:hover:not(:disabled) { background: var(--xp-btn); box-shadow: var(--xp-hover); }
+  & .hero[data-state="held"] .meter > span { background: repeating-linear-gradient(90deg, #8a8a7c 0 8px, #fff 8px 10px); }
+  & tbody tr:has(> td.check input:checked) :is(.preset-source, .entry-meta) { color: inherit; }
+  & a.button.primary { background: var(--xp-btn); color: #000; border-color: #003c74; box-shadow: var(--xp-default); font-weight: 700; }
 
   /* ─── Settings: page list like a task pane ─── */
   & .side a { color: var(--pane); font-weight: 400; border-radius: 0; }
@@ -295,6 +306,8 @@
     & tbody tr:is(:has(> td.sel input:checked), :has(> td.check input:checked)) { background: var(--accent-soft); }
     & tbody tr:has(> td.sel input:checked) :is(td, td.nowrap, a, .muted, .entry), & tbody tr:has(> td.check input:checked) :is(td, td.nowrap, a, .muted, .entry) { color: #000; }
     & tbody tr:is(:has(> td.sel input:checked), :has(> td.check input:checked)) :is(.icon-btn, .grip-handle, .entry-where) { color: #000; }
+    & .status-tab, & .status-tab .table-wrap { background: none; border: 0; box-shadow: none; padding: 0; }
+    & .view-tabs { background: none; }
     & .safe-top { background: #0050ee; }
     & .settings-index .side a[aria-current] { color: var(--pane); font-weight: 400; }
     & main { padding-top: env(safe-area-inset-top); }
@@ -312,7 +325,7 @@
     & .sp-head .icon-btn.icon-lg { width: 2.75rem; height: 2.5rem; }
     & .replace-dialog, & .side-panel { border-radius: 8px 8px 0 0; }
     & .replace-dialog > form > h2:first-of-type, & .replace-dialog > h2:first-child { margin: -1.1rem -1rem 1rem; padding-left: 1rem; }
-    & #queue-form.has-selection .sel-actions, & #bulk.has-selection .bulk-sel { border-color: var(--frame); border-radius: 6px; }
+    & #queue-form.has-selection .sel-actions { border-color: var(--frame); border-radius: 6px; }
     & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
     & .view-tabs a { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
   }

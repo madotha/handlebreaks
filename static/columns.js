@@ -10,6 +10,8 @@
 //   Phones stack the rows and ignore the widths.
 // - Shown columns: the Columns menu (rendered into [data-col-menu="name"]) hides columns;
 //   th[data-hidden-default] are hidden until the user chooses, data-col="file" always stays.
+// - data-widths-from="1120": below that page width the table has fewer columns (Status), so the
+//   widths rest and the handles are hidden. "columnschange" on document: other columns are shown.
 // Everything is applied by one generated stylesheet per name, so rows and tables loaded later
 // follow it without any work. The frame of a table (.table-wrap) only scrolls sideways while the
 // table is wider than it (.scroll-x), so the sticky table header works the rest of the time.
@@ -28,6 +30,7 @@
     const all = heads.filter((th) => th.dataset.col);
     const g = {
       name, sel: `table[data-resizable="${name}"]`,
+      from: Number(table.dataset.widthsFrom || 721),
       widthKey: `colwidths:${name}`, hideKey: `colhidden:${name}`,
       cols: cols.map((th) => th.dataset.col),
       labels: Object.fromEntries(all.map((th) => [th.dataset.col, th.dataset.label || th.dataset.col])),
@@ -40,6 +43,7 @@
       .filter((c) => c !== "file" && c in g.index));
     document.head.append(g.sheet);
     groups[name] = g;
+    if (g.from > 721) window.matchMedia(`(min-width: ${g.from}px)`).addEventListener("change", () => render(g));
     return g;
   }
 
@@ -65,7 +69,7 @@
       if (table) {
         table.querySelectorAll("thead th").forEach((th) => {
           const c = th.dataset.col;
-          if (g.hidden.has(c)) return;
+          if (g.hidden.has(c) || !th.offsetParent) return;
           sum += th.classList.contains("col-rest") ? colMin(th)
             : c && g.widths[c] ? g.widths[c] : th.getBoundingClientRect().width;
         });
@@ -75,10 +79,11 @@
         `${T} th.actions:not(.col-rest) { width: 5.2rem; }`,       // room for two buttons; only th.col-rest takes the rest
         `${T} td:not(.sel):not(.check):not(.grip):not(.actions):not(.move) { overflow: hidden; text-overflow: ellipsis; }`,
         ...Object.entries(g.widths).map(([c, w]) => `${T} th[data-col="${c}"] { width: ${w}px; }`)];
-      rules.push(`@media (min-width: 721px) {\n  ${inner.join("\n  ")}\n}`);
+      rules.push(`@media (min-width: ${g.from}px) {\n  ${inner.join("\n  ")}\n}`);
     }
     g.sheet.textContent = rules.join("\n");
     document.querySelectorAll(g.sel).forEach(checkScroll);
+    document.dispatchEvent(new CustomEvent("columnschange", { detail: g.name }));
   }
 
   function freeze(g, table) {                   // take over the automatic widths as they are now

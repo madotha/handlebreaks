@@ -11,10 +11,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left.
 - Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
 - Windows, menus and notifications open and close with short animations, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
+- Status: the running encode is one large block with its preset and the original's codec, resolution, bitrate and size. Without an encode it says why: queue empty, paused, or the worker waits.
+- Status: a **Remove** button (×) on every waiting entry, a **Size** column in the queue, **Replace…** on finished encodes in the History, and a line above every list with what is in it.
+- Status: rows glide to their new place when they are moved, and finished or removed rows leave visibly.
+- Status: **no connection** shows next to **Live updates** when the server can't be reached.
 
 ### Changed
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
 - On phones the theme button is on the **Settings** page.
+- Status: buttons such as **Remove selected**, **Dismiss** or **Stop all** work without loading the page again. Live updates keep the scroll position, the selection, the focus, open menus and all rows loaded with **Show more**.
+- Status on tablets and phones: the result filter, sorting and the buttons for the whole list are in the **⋯** menu, the buttons for ticked entries in a bar at the bottom. On phones the running encode no longer stays pinned at the top; the ring around the Status icon shows its progress.
+- Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
+
+### Fixed
+- Status: leaving the page during a live update caused an unhandled "Load failed" error in Safari.
 
 ## [4.13.1] - 2026-12-18
 

@@ -14,4 +14,9 @@
       return r;
     });
   };
+  // For requests that repeat (live updates): cancelled when the page is left, before WebKit cancels
+  // them itself and logs an error. The caller catches the AbortError like a lost connection.
+  let polls = new AbortController();
+  window.pollFetch = (url, options) => window.fetch(url, { ...options, signal: polls.signal });
+  window.addEventListener("beforeunload", () => { polls.abort(); polls = new AbortController(); });   // (new: the user may stay)
 })();

@@ -1,65 +1,81 @@
-{# One page of rows of a Status tab (view); also returned on its own for "Show more" and refreshing. #}
+{# One page of rows of a Status tab (view); also returned on its own for "Show more" and refreshing.
+   data-id tells rows apart: static/status.js compares two lists by it and moves, updates, adds or
+   removes only the rows that changed. .entry-meta repeats columns that tablet widths have no room for. #}
 {% from "_icons.html" import icon %}
 {% from "_cells.html" import bitrate_cell, codec_cell, res_cell %}
+{% macro entry(r) %}{% if r.where %}<span class="entry-where">{{ r.where|wbr }}</span>{% endif %}<span class="entry-file">{{ r.file|wbr }}</span>{% endmacro %}
+{% macro meta_res(r) %}{% if r.width %}<span data-part="resolution">{{ r.width|res_label(r.height) }}</span>{% endif %}
+      {%- if r.bitrate or r.enc_bitrate %}<span data-part="bitrate">{% if r.bitrate and r.enc_bitrate %}{{ r.bitrate|mbit }} → {% endif %}{{ (r.enc_bitrate or r.bitrate)|bitrate }}</span>{% endif %}{% endmacro %}
+{% macro preset_cell(name) %}<td class="small c-preset wrap">{{ name }}</td>{% endmacro %}
+{% set se = encode_view() if view == 'queue' else none %}
 {% for r in rows %}
   {% if view == 'queue' %}
-  {% if r.first_next %}<tr class="run-divider"><td colspan="10">Next run <span class="muted">· starts a new worker once the current run is finished</span></td></tr>{% endif %}
-  <tr class="{{ 'is-current' if r.state == 'encoding' }}"{% if r.state == 'waiting' %} data-key="{{ r.key }}" data-waiting{% endif %}>
+  {% if r.first_next %}<tr class="run-divider" data-id="next-run"><td colspan="11"><strong>Next run</strong> <span class="muted">· starts a new worker once the current run is finished</span></td></tr>{% endif %}
+  {%- set sp = share_preset(r.key) if not r.preset_name else none %}
+  {%- set note = ("share's preset" if sp.source == 'share' else 'default preset') if sp else '' %}
+  <tr class="{{ 'is-current' if r.state == 'encoding' }}" data-id="{{ r.state if r.state == 'removed' }}:{{ r.key }}"{% if r.state == 'waiting' %} data-key="{{ r.key }}" data-waiting{% endif %}>
     <td class="grip">{% if r.state == 'waiting' and can_move %}<span class="grip-handle" draggable="true" data-grip aria-label="Drag to change the order" data-tip="Drag to change the order">{{ icon('grip') }}</span>{% endif %}</td>
-    <td class="check">{% if r.state == 'waiting' %}<input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select">{% endif %}</td>
+    <td class="check">{% if r.state == 'waiting' %}<input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select {{ r.file }}">{% endif %}</td>
     <td class="num muted">{{ r.n }}</td>
-    <td class="name entry" title="{{ r.key }}">{% if r.where %}<span class="entry-where">{{ r.where|wbr }}</span>{% endif %}<span class="entry-file">{{ r.file|wbr }}</span></td>
+    <td class="name entry" title="{{ r.key }}">{{ entry(r) }}<span class="entry-meta">{{ meta_res(r) }}<span data-part="state">{% if r.state == 'encoding' %}Encoding <span data-row-pct>{{ se.pct_text if se }}</span>{% else %}{{ states.get(r.state, r.state) }}{% endif %}</span><span data-part="preset">{{ r.preset_name or sp.name }}</span></span></td>
+    <td class="small c-preset wrap">{% if r.preset_name %}{{ r.preset_name }}{% else %}<span class="line-text">{{ sp.name }}</span> <span class="preset-source" data-tip="{{ 'The preset of the share ' ~ sp.share if sp.source == 'share' else 'No preset chosen for the share ' ~ sp.share ~ ': the default preset (Settings → Encoding)' }}">{{ note }}</span>{% endif %}</td>
     {{ codec_cell(r) }}
     {{ res_cell(r) }}
     {{ bitrate_cell(r) }}
-    <td class="small wrap">{% if r.preset_name %}{{ r.preset_name }}{% else %}{% set sp = share_preset(r.key) %}<span class="nw">{{ sp.name }}</span> <span class="muted nw preset-source" data-tip="{{ 'The preset of the share ' ~ sp.share if sp.source == 'share' else 'No preset chosen for the share ' ~ sp.share ~ ': the default preset (Settings → Encoding)' }}">· {{ "share's" if sp.source == 'share' else 'default' }}</span>{% endif %}</td>
-    <td><span class="qstate qstate-{{ r.state|lower }}">{{ states.get(r.state, r.state) }}</span>{% if r.next_run and r.state == 'waiting' and not can_move %} <span class="qrun muted small">next run</span>{% endif %}</td>
-    <td class="move">{% if r.state == 'waiting' and can_move %}<button type="button" class="icon-btn" data-move="up" aria-label="Move up" data-tip="Move up">{{ icon('up') }}</button><button type="button" class="icon-btn" data-move="down" aria-label="Move down" data-tip="Move down">{{ icon('down') }}</button>{% endif %}</td>
+    <td class="small num c-size">{% if r.size %}{{ r.size|size }}{% endif %}</td>
+    <td class="c-state"><span class="qstate qstate-{{ r.state|lower }}">{{ states.get(r.state, r.state) }}{% if r.state == 'encoding' %} <span data-row-pct>{{ se.pct_text if se }}</span>{% endif %}</span>{% if r.next_run and r.state == 'waiting' and not can_move %} <span class="qrun muted small">next run</span>{% endif %}</td>
+    <td class="move">{% if r.state == 'waiting' %}<span class="row-btns">{% if can_move %}<button type="button" class="icon-btn" data-move="up" aria-label="Move up" data-tip="Move up">{{ icon('chevron-up') }}</button><button type="button" class="icon-btn" data-move="down" aria-label="Move down" data-tip="Move down">{{ icon('chevron') }}</button>{% endif %}<button type="button" class="icon-btn" data-remove aria-label="Remove from the queue" data-tip="Remove from the queue">{{ icon('close') }}</button></span><button type="button" class="icon-btn row-menu-btn" data-row-menu popovertarget="row-menu" aria-haspopup="true" aria-label="Move or remove">{{ icon('dots') }}</button>{% endif %}</td>
   </tr>
   {% elif view == 'originals' %}
-  <tr>
-    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" data-size="{{ r.size }}" aria-label="Select"></td>
-    <td class="name entry" title="{{ r.key }}">{% if r.where %}<span class="entry-where">{{ r.where|wbr }}</span>{% endif %}<span class="entry-file">{{ r.file|wbr }}</span></td>
-    <td class="small nowrap num">{{ r.size|size }}</td>
-    <td class="small nowrap wrap">{{ r.kept|localtime }}</td>
-    <td class="small c-preset wrap" data-label="Preset">{{ r.preset_name }}</td>
+  <tr data-id="{{ r.key }}"{% if r.warn in ('missing', 'offline') %} data-blocked{% endif %}>
+    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" data-size="{{ r.size }}" aria-label="Select {{ r.file }}"></td>
+    <td class="name entry" title="{{ r.key }}">{{ entry(r) }}<span class="entry-meta"><span data-part="kept">kept since {{ r.kept|localtime }}</span>{% if r.preset_name %}<span data-part="preset">{{ r.preset_name }}</span>{% endif %}{% if r.bitrate %}<span data-part="bitrate">{{ r.bitrate|bitrate }}</span>{% endif %}</span></td>
+    <td class="small nowrap num c-size">{{ r.size|size }}</td>
+    <td class="small nowrap wrap c-kept">{{ r.kept|localtime }}</td>
+    {{ preset_cell(r.preset_name) }}
     {{ bitrate_cell(r, 'Replacing file') }}
-    <td class="small wrap">
-      {% if r.warn == 'missing' %}<span class="badge badge-warn" data-tip="The file that replaced this original is no longer in the library (it may have been renamed, moved or deleted). It is only deleted with &quot;Also when the replacement is missing&quot;.">replacement missing</span>
-      {% elif r.warn == 'offline' %}<span class="muted" data-tip="The share of the replacing file can't be reached right now, so it isn't deleted (only with &quot;Also when the replacement is missing&quot;).">library not reachable</span>
-      {% elif r.warn == 'plex' %}<span class="badge badge-warn" data-tip="Plex didn't pick up the file that replaced this original (see Status → History). It isn't deleted automatically; check Plex before deleting it.">Plex not updated</span>
-      {% elif r.warn == 'unknown' %}<span class="muted" data-tip="There is no replace job on record for this file (e.g. the history data was deleted).">no record</span>
-      {% elif r.new_size is not none %}{% if r.size > r.new_size %}saved {{ (r.size - r.new_size)|size }}{% else %}no space saved{% endif %}{% endif %}
-    </td>
+    <td class="small wrap c-repl">
+      {%- set saved = (r.size - r.new_size) if r.new_size is not none else none %}
+      {%- if r.warn == 'missing' %}<span class="badge badge-err" data-tip="The file that replaced this original is no longer in the library (it may have been renamed, moved or deleted). It is only deleted with &quot;Also when the replacement is missing&quot;.">missing</span> <span class="nw">held back from</span> deleting
+      {%- elif r.warn == 'offline' %}<span class="badge" data-tip="The share of the replacing file can't be reached right now, so it isn't deleted (only with &quot;Also when the replacement is missing&quot;).">not reachable</span> <span class="nw">held back from</span> deleting
+      {%- elif r.warn == 'unknown' %}<span class="muted" data-tip="There is no replace job on record for this file (e.g. the history data was deleted).">no record</span>
+      {%- else %}
+        {%- if r.warn == 'plex' %}<span class="badge badge-warn" data-tip="Plex didn't pick up the file that replaced this original (see Status → History). It isn't deleted automatically; check Plex before deleting it.">Plex not updated</span>
+        {%- elif r.plex in ('pending', 'scanning') %}<span class="badge" data-tip="Plex is told about the new file and checked in a moment">Plex checking</span>
+        {%- else %}<span class="badge badge-ok" data-tip="The replacing file is in the library">in place</span>{% endif %}
+        {%- if r.new_size is not none %} <span class="nw">{{ r.new_size|size }}</span> <span class="line muted">{% if saved > 0 %}saved {{ saved|size }}{% else %}no space saved{% endif %}</span>{% endif %}
+      {%- endif %}</td>
   </tr>
   {% elif view == 'review' %}
-  <tr>
-    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select"></td>
-    <td class="name entry" title="{{ r.key }}">{% if r.where %}<span class="entry-where">{{ r.where|wbr }}</span>{% endif %}<span class="entry-file">{{ r.file|wbr }}</span></td>
-    <td class="small c-preset wrap" data-label="Preset">{{ r.preset_name }}</td>
+  <tr data-id="{{ r.key }}">
+    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select {{ r.file }}"></td>
+    <td class="name entry" title="{{ r.key }}">{{ entry(r) }}<span class="entry-meta">{{ meta_res(r) }}{% if r.preset_name %}<span data-part="preset">{{ r.preset_name }}</span>{% endif %}<span data-part="at">{{ r.at|localtime }}</span></span></td>
+    {{ preset_cell(r.preset_name) }}
     {{ codec_cell(r) }}
     {{ res_cell(r) }}
     {{ bitrate_cell(r) }}
-    <td class="small nowrap num"{% if r.original_size %} data-tip="Original: {{ r.original_size|size }}"{% endif %}>{{ r.size|size }}</td>
-    <td class="small nowrap num wrap">{% if r.original_size %}{% set saved = r.original_size - r.size %}{% if saved > 0 %}<span data-tip="Replacing the original ({{ r.original_size|size }}) frees this much"><span class="line">{{ saved|size }}</span><span class="line muted">{{ (saved / r.original_size * 100)|round|int }} %<span class="phone-label"> saved</span></span></span>{% else %}<span class="muted" data-tip="The encode is larger than the original ({{ r.original_size|size }})"><span class="line">{{ (-saved)|size }}</span><span class="line">larger</span></span>{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>
-    <td class="small nowrap wrap">{{ r.at|localtime }}</td>
+    <td class="small nowrap num c-size"{% if r.original_size %} data-tip="Original: {{ r.original_size|size }}"{% endif %}>{{ r.size|size }}</td>
+    <td class="small nowrap num wrap c-saved">{% if r.original_size %}{% set saved = r.original_size - r.size %}{% if saved > 0 %}<span data-tip="Replacing the original ({{ r.original_size|size }}) frees this much"><span class="line">{{ saved|size }}</span><span class="line muted">{{ (saved / r.original_size * 100)|round|int }} %<span class="phone-label"> saved</span></span></span>{% else %}<span class="muted" data-tip="The encode is larger than the original ({{ r.original_size|size }})"><span class="line">{{ (-saved)|size }}</span><span class="line">larger</span></span>{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td class="small nowrap wrap c-at">{{ r.at|localtime }}</td>
     <td class="nowrap actions">{% include "_replace_button.html" %}</td>
   </tr>
   {% else %}
-  <tr>
-    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select"></td>
-    <td class="small nowrap wrap">{{ r.at|localtime }}</td>
-    <td><span class="result result-{{ r.status|lower }}">{{ 'Replaced' if r.status == 'REPLACED' else states.get(r.status, r.status) }}</span>
-      {%- if r.plex == 'ok' %} <span class="badge badge-ok" data-tip="Plex lists the new file">Plex ✓</span>
-      {%- elif r.plex in ('pending', 'scanning') %} <span class="badge" data-tip="Plex is told about the new file and checked in a moment">Plex …</span>
-      {%- elif r.plex in ('failed', 'skipped') %} <span class="badge badge-warn" data-tip="Plex didn't pick up the new file; see the notification, or scan the folder in Plex">Plex ✗</span>{% endif %}</td>
-    <td class="name entry" title="{{ r.key }}">{% if r.where %}<span class="entry-where">{{ r.where|wbr }}</span>{% endif %}<span class="entry-file">{{ r.file|wbr }}</span></td>
+  <tr data-id="{{ r.at }} {{ r.key }}">
+    <td class="check"><input type="checkbox" name="key" value="{{ r.key }}" form="bulk" aria-label="Select {{ r.file }}"></td>
+    <td class="name entry" title="{{ r.key }}">{{ entry(r) }}<span class="entry-meta">{{ meta_res(r) }}<span data-part="at">{{ r.at|localtime }}</span></span></td>
+    <td class="wrap c-status"><span class="result result-{{ r.status|lower }}">{{ 'Replaced' if r.status == 'REPLACED' else states.get(r.status, r.status) }}</span>
+      {%- if r.plex == 'ok' %} <span class="badge badge-ok" data-tip="Plex lists the new file">Plex updated</span>
+      {%- elif r.plex in ('pending', 'scanning') %} <span class="badge" data-tip="Plex is told about the new file and checked in a moment">Plex checking</span>
+      {%- elif r.plex in ('failed', 'skipped') %} <span class="badge badge-warn" data-tip="Plex didn't pick up the new file; see the notification, or scan the folder in Plex">Plex not updated</span>{% endif %}</td>
     {{ codec_cell(r) }}
     {{ res_cell(r) }}
     {{ bitrate_cell(r, 'Replacing file' if r.status == 'REPLACED' else 'File' if r.status == 'RENAMED' else 'Original') }}
-    <td>{% if r.can_retry %}<form class="inline-form" method="post" action="{{ url_for('queue_again') }}">
+    <td class="small nowrap wrap c-at">{{ r.at|localtime }}</td>
+    <td class="nowrap actions">{% if r.can_retry %}<form class="inline-form" method="post" action="{{ url_for('queue_again') }}" data-json>
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ r.key }}">
-        <button class="icon-btn" aria-label="Queue again" data-tip="Queue this file again">{{ icon('retry') }}</button></form>{% endif %}</td>
+        <button class="secondary row-btn" title="Queue this file again">Queue again</button></form>
+      {%- elif r.replacing %}<span class="muted small">Replacing…</span>
+      {%- elif r.encoded %}<button type="button" class="secondary row-btn" data-replace data-key="{{ r.key }}" data-original="{{ r.original }}" data-encoded="{{ r.encoded }}" title="Replace the original with the finished encode">Replace…</button>{% endif %}</td>
   </tr>
   {% endif %}
 {% endfor %}

@@ -5,8 +5,9 @@
 // changed at once, only its picture catches up: nothing waits for an animation, and a new one
 // takes over from a running one. Without the Web Animations API things simply jump.
 //
-//   Motion.move(list, change, {moved, item}) runs change() (sync), then its rows glide to their new
-//       places; rows that are new appear. moved = the row the user acted on (Millennium highlights it).
+//   Motion.move(list, change, {moved, leaving, item}) runs change() (sync), then its rows glide to their new
+//       places; rows that are new appear. moved = the row(s) the user acted on (Millennium highlights them),
+//       leaving = rows change() takes out (a copy of each leaves on top).
 //   Motion.remove(rows, {list, item})  removes rows: a copy fades out on top, the others close the gap.
 //   Motion.show(el) / Motion.hide(el)  a floating bar (.float-bar) comes in / leaves (hidden attribute).
 //   Motion.swap(el)   the new content of a list or folder fades in after it was replaced.
@@ -40,6 +41,7 @@
 
   function move(list, change, opts = {}) {
     if (!ms("--dur-row") || !list.animate) { change(); return; }
+    (opts.leaving || []).filter((el) => near(el.getBoundingClientRect())).slice(0, 30).forEach(ghost);
     const first = new Map();
     rowsOf(list, opts.item).forEach((el) => first.set(el, el.getBoundingClientRect()));   // where it is seen now, also mid-way
     change();
@@ -53,7 +55,7 @@
       const dx = was.left - is.left, dy = was.top - is.top;
       if ((dx || dy) && (near(was) || near(is))) run(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], "--dur-row", "--ease-row");
     });
-    if (opts.moved && opts.moved.isConnected) flash(opts.moved);
+    [].concat(opts.moved || []).filter((el) => el.isConnected).slice(0, 30).forEach(flash);
   }
 
   // A short highlight (Millennium: --dur-flash)
@@ -72,7 +74,10 @@
     if (el.tagName === "TR") {                      // a row needs its table, with the widths it had
       const table = el.closest("table");
       if (getComputedStyle(el).display === "table-row") {
-        [...g.cells].forEach((c, i) => { c.style.width = `${el.cells[i].getBoundingClientRect().width}px`; });
+        [...g.cells].forEach((c, i) => {             // (hidden columns: static/columns.js hides them by the table's name)
+          if (getComputedStyle(el.cells[i]).display === "none") c.style.display = "none";
+          else c.style.width = `${el.cells[i].getBoundingClientRect().width}px`;
+        });
       }
       box = table.cloneNode(false);
       box.style.tableLayout = "fixed";
@@ -96,8 +101,7 @@
     rows = (rows instanceof Element ? [rows] : [...rows]).filter((r) => r.isConnected);
     if (!rows.length) return;
     const list = opts.list || rows[0].parentElement;
-    rows.slice(0, 30).forEach(ghost);
-    move(list, () => rows.forEach((r) => r.remove()), opts);
+    move(list, () => rows.forEach((r) => r.remove()), { ...opts, leaving: rows });
   }
 
   // ── Bars and lists ──

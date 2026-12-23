@@ -2,87 +2,192 @@
 {% from "_icons.html" import icon %}
 {% from "_info.html" import info, info_button, info_panel %}
 {% block title %}Status{% endblock %}
+{% from "_status_macros.html" import now_step %}
 {% block page_actions %}
-    <label class="inline"><input type="checkbox" data-live checked> Live updates</label>
-    <button type="button" class="icon-btn icon-lg" data-refresh aria-label="Reload the queue now" data-tip="Reload the queue now">{{ icon('refresh') }}</button>
+    <label class="inline"><input type="checkbox" data-live checked> Live updates<span class="live-note muted"><span class="phone-only"> · last scan {{ last_scan|localtime }}</span></span><span class="live-note live-lost" data-live-lost role="status" hidden> · no connection, trying again</span></label>
+    <button type="button" class="icon-btn icon-lg" data-refresh aria-label="Reload the lists now" data-tip="Reload the lists now">{{ icon('refresh') }}</button>
     <form method="post" action="{{ url_for('start_scan') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button {% if scan_state.running %}disabled{% endif %}>Scan now</button>
+      <button data-scan-now {% if scan_state.running %}disabled{% endif %}>Scan now</button>
     </form>
 {% endblock %}
 {% block content %}
 {% include "_replace_progress.html" %}
-<p class="scan-msg" data-replace-msg role="status" hidden></p>
+<p class="scan-msg page-msg" data-replace-msg role="status" hidden></p>
 
-<section class="panel" data-current-panel data-current-key="{{ cur.key if cur else '' }}">
-  <div class="page-head">
-    <div class="head-line"><h2>Encoding</h2>{% call info("Encoding", "Web-UI#status") %}
-      <p>The file the worker encodes now, with its progress.</p>
-      <ul><li><strong>Pause</strong> holds the encode, and <strong>Continue</strong> goes on exactly where it stopped. If the worker is stopped or restarted meanwhile, the file starts over from the beginning.</li>
-        <li><strong>Stop, continue with next</strong> deletes the partly encoded file and goes on with the queue.</li>
-        <li><strong>Stop all</strong> also pauses the queue until you click Resume. Replace jobs still run.</li></ul>
-    {% endcall %}</div>
-    <div class="row-actions">
-    {%- set hold = cur and cur.hold %}
-    <form method="post" action="{{ url_for('encode_hold') }}" data-hold-form {% if not cur or stopping or not can_hold %}hidden{% endif %}>
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <input type="hidden" name="key" value="{{ cur.key if cur else '' }}" data-hold-key>
-      <input type="hidden" name="hold" value="{{ '0' if hold else '1' }}" data-hold-value>
-      <button class="secondary" data-hold-button>{{ 'Continue' if hold else 'Pause' }}</button>
-    </form>
-    <form class="row-actions" method="post" action="{{ url_for('encode_stop') }}" data-stop-form {% if not cur or stopping or not can_stop %}hidden{% endif %}>
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <input type="hidden" name="key" value="{{ cur.key if cur else '' }}" data-stop-key>
-      <button class="secondary" name="mode" value="skip"
-              onclick="return confirm('Stop this encode and continue with the next file? The partly encoded file is deleted.')">Stop, continue with next</button>
-      <button class="danger" name="mode" value="all"
-              onclick="return confirm('Stop this encode and pause the queue? The remaining files stay queued until you click Resume. If none are left, nothing is paused.')">Stop all</button>
-    </form>
+{#- The running encode, or why there is none. static/status.js updates every part every few seconds;
+    data-state: run, held (paused) or idle. #}
+{%- set hold = cur and cur.hold %}
+{%- set held = cur and cur.held_since %}
+<section class="hero" data-current-panel data-current-key="{{ cur.key if cur else '' }}" data-state="{{ 'idle' if not cur else 'held' if held else 'run' }}" aria-labelledby="hero-title">
+  <div data-current {% if not cur %}hidden{% endif %}>
+    <div class="hero-top">
+      <div class="hero-main">
+        <div class="hero-line">{{ icon('status') }}<h2 class="hero-label" id="hero-title"><span data-cur-label>{{ ('Stopping' if stopping else 'Paused' if held else 'Starting' if cur.starting else 'Now encoding') if cur }}</span> · file <span data-cur-i>{{ cur.i if cur }}</span> of <span data-cur-n>{{ cur.n if cur }}</span></h2>
+          {%- call info("Encoding", "Web-UI#status") %}
+          <p>The file the worker encodes now, with its progress.</p>
+          <ul><li><strong>Pause</strong> holds the encode, and <strong>Continue</strong> goes on exactly where it stopped. If the worker is stopped or restarted meanwhile, the file starts over from the beginning.</li>
+            <li><strong>Stop, continue with next</strong> (Skip) deletes the partly encoded file and goes on with the queue.</li>
+            <li><strong>Stop all</strong> also pauses the queue until you click Resume. Replace jobs still run.</li></ul>
+          {%- endcall %}</div>
+        {%- set act = (cur.steps|selectattr('state', 'equalto', 'active')|first) if cur and cur.steps else none %}
+        <p class="hero-pct"><strong><span data-cur-pct>{{ cur.pct if cur else '0.0' }}</span><span class="unit"> %</span></strong><span class="hero-overall" data-cur-overall {% if not (cur and cur.steps) %}hidden{% endif %}>overall</span>
+          <span class="hero-sub"><span data-cur-step-short {% if not act %}hidden{% endif %}>{% if act %}{{ cur.step_short }} · {{ '%.0f' % act.pct }} % · {% endif %}</span><span data-cur-sub>{% if cur and not held and not cur.starting %}{{ 'about ' if cur.eta_about }}{{ cur.eta|eta }} left · {{ cur.fps or '–' }} fps{% endif %}</span></span></p>
+        <p class="hero-file entry"><span class="entry-where" data-cur-where>{{ cur.where if cur }}</span><span class="entry-file" data-cur-name>{{ cur.file if cur }}</span></p>
+      </div>
+      <div class="hero-actions">
+        <form method="post" action="{{ url_for('encode_hold') }}" data-hold-form data-json data-quiet {% if not cur or stopping or not can_hold %}hidden{% endif %}>
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="key" value="{{ cur.key if cur else '' }}" data-hold-key>
+          <input type="hidden" name="hold" value="{{ '0' if hold else '1' }}" data-hold-value>
+          <button class="secondary" data-hold-button><span class="btn-pause" {% if hold %}hidden{% endif %}>{{ icon('pause') }}Pause</span><span class="btn-continue" {% if not hold %}hidden{% endif %}>{{ icon('play') }}Continue</span></button>
+        </form>
+        <form method="post" action="{{ url_for('encode_stop') }}" data-stop-form data-json {% if not cur or stopping or not can_stop %}hidden{% endif %}>
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="key" value="{{ cur.key if cur else '' }}" data-stop-key>
+          <button class="secondary" name="mode" value="skip" title="Delete the partly encoded file and go on with the next one"
+                  data-confirm="Stop this encode and continue with the next file? The partly encoded file is deleted.">{{ icon('skip') }}<span class="lbl-long">Stop, continue with next</span><span class="lbl-short">Skip</span></button>
+          <button class="hero-stop" name="mode" value="all" title="Stop this encode and pause the queue"
+                  data-confirm="Stop this encode and pause the queue? The remaining files stay queued until you click Resume. If none are left, nothing is paused.">{{ icon('stop') }}Stop all</button>
+        </form>
+      </div>
+      {#- Phones: the buttons and details are folded away #}
+      <button type="button" class="icon-btn cur-toggle" data-cur-toggle aria-expanded="false" aria-label="Show the encode's details and buttons">{{ icon('chevron') }}</button>
     </div>
-  </div>
-  <div class="flash info paused-bar" data-paused {% if paused is none %}hidden{% endif %}>
-    <span><strong>Queue paused</strong> after "Stop all": <span data-paused-held>{{ paused or 0 }}</span> stopped file(s) wait, and so does anything queued now.</span>
-    <form method="post" action="{{ url_for('encode_resume') }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button>Resume</button>
-    </form>
-  </div>
-  <p class="muted small" data-no-stop {% if not cur or can_stop %}hidden{% endif %}>Started by an older worker: it can be stopped from its next run on.</p>
-  {%- set held = cur and cur.held_since %}
-  <p class="flash info held-bar" data-held {% if not cur or not (held or cur.hold) %}hidden{% endif %}><span data-held-text>{% if held and cur.hold %}<strong>Paused</strong> since <span data-held-since="{{ cur.held_since }}">{{ cur.held_since|added }}</span>. The worker keeps it in memory: Continue goes on where it stopped.{% elif held %}Continuing…{% elif cur and cur.hold %}Pausing… the worker holds the encode within a few seconds.{% endif %}</span></p>
-  <p class="flash info" data-stopping {% if not stopping %}hidden{% endif %}>Stopping <span data-stopping-mode>{{ 'all' if stopping == 'all' else '' }}</span>… the worker ends the encode within a few seconds.</p>
-  <div data-current {% if not cur %}hidden{% endif %} {% if held %}class="held"{% endif %}>
-    <div class="now-head">
-      <span class="now-pct"><span data-cur-pct>{{ (cur.pct if cur else '0') or '0' }}</span> %<span class="now-overall muted" data-cur-overall {% if not (cur and cur.steps) %}hidden{% endif %}> overall</span></span>
-      <span class="muted small">File <span data-cur-i>{{ cur.i if cur }}</span> of <span data-cur-n>{{ cur.n if cur }}</span></span>
-    </div>
-    <p class="now-file entry">{% set cw = entry_parts(cur.key) if cur else ('', '') %}<span class="entry-where" data-cur-where>{{ cw[0] }}</span><span class="entry-file" data-cur-name>{{ cw[1] }}</span></p>
-    <span class="meter big"><span data-cur-bar style="width: {{ (cur.pct if cur else 0) or 0 }}%"></span></span>
+    <p class="hero-note" data-held {% if not cur or not (held or cur.hold) %}hidden{% endif %}><span data-held-text>{% if held and cur.hold %}<strong>Paused</strong> since <span data-held-since="{{ cur.held_since }}">{{ cur.held_since|added }}</span>. The worker keeps it in memory: Continue goes on where it stopped.{% elif held %}Continuing…{% elif cur and cur.hold %}Pausing… the worker holds the encode within a few seconds.{% endif %}</span></p>
+    <p class="hero-note" data-stopping {% if not stopping %}hidden{% endif %}><span data-stopping-text>{{ 'Stopping all… the worker ends the encode within a few seconds, then the queue is paused.' if stopping == 'all' else 'Stopping… the worker ends the encode within a few seconds and goes on with the next file.' }}</span></p>
+    <p class="hero-note" data-no-stop {% if not cur or can_stop %}hidden{% endif %}>Started by an older worker: it can be stopped from its next run on.</p>
+    <span class="meter big{{ ' indeterminate' if cur and cur.starting }}" data-cur-meter><span data-cur-bar style="width: {{ cur.pct if cur else 0 }}%"></span></span>
     {#- Encodes in several steps (2-pass: analysis + encoding; subtitle scan): one bar per step,
         the big number is the whole file. status.js renders the same markup on updates. #}
     <div class="now-steps" data-cur-steps {% if not (cur and cur.steps) %}hidden{% endif %}>
-      {%- for s in (cur.steps if cur and cur.steps else []) %}
-      <div class="now-step {{ s.state }}"><span class="step-label">{{ s.label }}</span><span class="meter"><span style="width: {{ s.pct }}%"></span></span><span class="step-info">{% if s.state == 'done' %}done{% if s.took %} · {{ s.took }}{% endif %}{% elif s.state == 'active' %}{{ '%.0f' % s.pct }} %{% if s.eta %} · {{ s.eta|eta }} left{% endif %}{% else %}next{% endif %}</span></div>
-      {%- endfor %}
+      {%- for s in (cur.steps if cur and cur.steps else []) %}{{ now_step(s) }}{% endfor %}
     </div>
-    {%- set act = (cur.steps|selectattr('state', 'equalto', 'active')|first) if cur and cur.steps else none %}
-    <p class="muted small now-stats"><span class="now-step-short" data-cur-step-short {% if not act %}hidden{% endif %}>{% if act %}{{ cur.step_short }} · {{ '%.0f' % act.pct }} % · {% endif %}</span><span class="now-held" data-cur-held {% if not held %}hidden{% endif %}>Paused · </span><span class="now-fps"><span data-cur-fps>{{ (cur.fps if cur else '–') or '–' }}</span> fps · </span><span data-cur-about {% if not (cur and cur.eta_about) %}hidden{% endif %}>about </span><span data-cur-eta>{{ (cur.eta if cur else '')|eta }}</span> left</p>
-    {#- Phones: the encode is one line at the top; this shows the whole panel #}
-    <button type="button" class="icon-btn cur-toggle" data-cur-toggle aria-expanded="false" aria-label="Show the encode's details and Stop" data-tip="Details and Stop">{{ icon('chevron') }}</button>
+    <dl class="hero-stats">
+      <div><dt>Speed</dt><dd data-cur-fps>{{ cur.fps ~ ' fps' if cur and cur.fps else '–' }}</dd></div>
+      <div><dt>Time left</dt><dd><span data-cur-about {% if not (cur and cur.eta_about) %}hidden{% endif %}>about </span><span data-cur-eta>{{ (cur.eta if cur else '')|eta }}</span></dd></div>
+      <div><dt>Preset</dt><dd data-cur-preset {% if cur and cur.preset_note %}title="{{ cur.preset_note }}"{% endif %}>{{ cur.preset if cur }}</dd></div>
+      <div data-cur-source-box {% if not (cur and cur.source) %}hidden{% endif %}><dt>Source</dt><dd data-cur-source>{{ cur.source if cur }}</dd></div>
+    </dl>
   </div>
-  <p data-idle {% if cur %}hidden{% endif %}>No encode running.</p>
+  {#- Nothing encodes: why, and what to do. idle_state() in static/status.js chooses the same texts #}
+  {%- set waiting = q.counts.get('waiting', 0) %}
+  {%- set idle = 'paused' if paused is not none else 'worker' if waits and waiting else 'soon' if waiting else 'empty' %}
+  <div class="hero-idle" data-idle="{{ idle }}" {% if cur %}hidden{% endif %}>
+    <div class="hero-main">
+      <p class="hero-label">Encoding</p>
+      <h2 data-idle-title>{{ {'paused': 'The queue is paused', 'worker': 'The worker is waiting', 'soon': 'Starting soon', 'empty': 'Nothing is encoding'}[idle] }}</h2>
+      <p class="muted" data-idle-text>
+        {%- if idle == 'paused' %}{{ paused|count }} stopped file{{ '' if paused == 1 else 's' }} wait{{ 's' if paused == 1 }} after “Stop all”, and so does anything queued now.
+        {%- elif idle == 'worker' %}{{ waiting|count }} file{{ '' if waiting == 1 else 's' }} wait{{ 's' if waiting == 1 }}. The message above says what the worker needs; it goes on by itself.
+        {%- elif idle == 'soon' %}{{ waiting|count }} file{{ '' if waiting == 1 else 's' }} wait{{ 's' if waiting == 1 }}. The worker takes them within a minute.
+        {%- else %}The queue is empty. Tick files on the Files page and queue them, and the worker starts by itself.{% endif %}</p>
+    </div>
+    <div class="hero-actions">
+      <form method="post" action="{{ url_for('encode_resume') }}" data-resume-form data-json {% if idle != 'paused' %}hidden{% endif %}>
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button>{{ icon('play') }}Resume</button>
+      </form>
+      <a class="button primary" href="{{ url_for('files') }}" data-idle-files {% if idle != 'empty' %}hidden{% endif %}>Go to Files</a>
+    </div>
+  </div>
 </section>
 
 {#- The open tab: static/status.js swaps this section in place when another tab is chosen #}
 <section class="panel status-tab" data-status-tab>
   {% set tab_info = uid('info') %}
-  <div class="tabs-line">
+  {#- Tabs, search and Columns on the first line, the list's buttons on the second. Below 1120 px the
+      buttons for ticked entries are a floating bar and the rest is in the More menu. The forms only
+      lend their children to .st-tools (display: contents). #}
+  <div class="st-tools">
   <nav class="view-tabs" aria-label="Status views">
     {% for key, label in views.items() %}
       <a href="{{ url_for('status', view=key) }}" {% if key == q.view %}aria-current="page"{% endif %}>{% if key in ('review', 'originals') %}<span class="tab-long">{{ label }}</span><span class="tab-short">{{ 'Review' if key == 'review' else 'Kept' }}</span>{% else %}{{ label }}{% endif %} <span class="tab-count" data-count="{{ key }}">{{ q.counts.get(key, 0)|count }}</span></a>
     {% endfor %}
   </nav>
-  {{ info_button(tab_info, views[q.view], 'tab-info') }}
+  <form class="st-find" id="list-filter" method="get" data-queue-filter data-view="{{ q.view }}" data-sort="{{ q.sort.get('sort', '') }}" data-dir="{{ q.sort.get('dir', '') }}">
+    <input type="search" name="q" value="{{ q.q }}" placeholder="Search name or folder" aria-label="Search this list" data-queue-search>
+    <noscript><input type="hidden" name="view" value="{{ q.view }}"><button>Show</button></noscript>
+    <span class="col-menu-slot" data-col-menu="status:{{ q.view }}"></span>
+    {{ info_button(tab_info, views[q.view], 'tab-info') }}
+  </form>
+  <form id="bulk" class="st-bulk" method="post" action="{{ url_for('queue_remove') }}" data-json>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ url_for('status', view=q.view) }}" data-next>
+    <input type="hidden" name="view" value="{{ q.view }}">
+    <input type="hidden" name="state" value="{{ q.state }}" data-state>
+    <input type="hidden" name="q" value="{{ q.q }}" data-q>
+    <span data-matching-keys hidden></span>{# selected entries that aren't shown as rows ("Select all N matching") #}
+    <label class="select-all-phone"><input type="checkbox" data-select-all aria-label="Select all shown"> All</label>{# phones: the table header with its checkbox is hidden #}
+    <div class="bulk-sel" data-bulk-sel role="group" aria-label="Selected entries">
+      <span class="sel-count" data-sel-count aria-live="polite"></span>
+    {%- if q.view == 'queue' %}
+      <button class="secondary" formaction="{{ url_for('queue_move') }}" name="op" value="top" data-needs-selection disabled title="Encode the selected waiting entries first">Move to top</button>
+      <button class="secondary" formaction="{{ url_for('queue_move') }}" name="op" value="bottom" data-needs-selection disabled title="Encode the selected waiting entries last">Move to bottom</button>
+      <button class="secondary" data-needs-selection disabled title="Take the selected waiting entries out of the queue">Remove selected</button>
+    {%- elif q.view == 'review' %}
+      <button type="button" class="secondary" data-bulk-replace-selected data-needs-selection disabled title="Replace the originals of the selected files">Replace selected…</button>
+      <button type="button" class="secondary" data-delete-encodes-selected data-needs-selection disabled title="Delete the selected encodes, optionally encode the files again with another preset">Delete selected…</button>
+      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" data-needs-selection disabled title="Hide the selected entries here; the encodes stay where they are">Dismiss selected</button>
+    {%- elif q.view == 'originals' %}
+      <button class="danger" formaction="{{ url_for('originals_delete') }}" data-needs-selection data-confirm-delete disabled title="Delete the selected originals permanently">Delete selected…</button>
+      <label class="inline" data-force {% if not q.kept_blocked %}hidden{% endif %} data-tip="Originals whose replacement is missing or can't be checked are skipped unless this is ticked"><input type="checkbox" name="force" value="1"> Also when the replacement is missing</label>
+    {%- else %}
+      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" data-needs-selection disabled title="Hide the selected entries here; nothing is deleted">Dismiss selected</button>
+      <button class="secondary" formaction="{{ url_for('queue_again') }}" data-needs-selection disabled title="Queue the selected failed or stopped files again">Queue again</button>
+    {%- endif %}
+    </div>
+    <button type="button" class="icon-btn icon-lg more-btn" data-more-toggle aria-expanded="false" aria-controls="bulk-more" aria-label="More: filter, sorting, actions for the whole list">{{ icon('dots') }}<span class="more-dot" data-more-dot {% if not (q.state or q.sort) %}hidden{% endif %}></span></button>
+    <div class="bulk-all" id="bulk-more" data-more-menu>
+    {#- The result filter: beside the search, below 1120 px in the More menu #}
+    {% if q.view == 'queue' %}
+      <select class="st-state" name="state" form="list-filter" aria-label="Show">
+        <option value="">All entries</option>
+        {% for key, label in [('encoding', 'Encoding'), ('waiting', 'Waiting')] %}
+          <option value="{{ key }}" {% if q.state == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+        {% if q.counts.get('removed') or q.state == 'removed' %}<option value="removed" {% if q.state == 'removed' %}selected{% endif %}>Removed ({{ q.counts.get('removed', 0)|count }})</option>{% endif %}
+      </select>
+    {% elif q.view == 'history' %}
+      <select class="st-state" name="state" form="list-filter" aria-label="Show">
+        <option value="">All results</option>
+        {% for key in q.history_results %}
+          <option value="{{ key }}" {% if q.state == key %}selected{% endif %}>{{ 'Replaced' if key == 'REPLACED' else q.states.get(key, key) }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+      {#- Below 1120 px (the table header is hidden or shorter) #}
+      <div class="menu-sort" role="group" aria-label="Sort the list"><span class="menu-label">Sort by</span>
+        {% for f in q.fields %}<a class="sort-chip{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}"
+         aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a>{% endfor %}
+      </div>
+    {%- if q.view == 'queue' %}
+      <button class="secondary" name="all" value="1" data-remove-all {% if not q.counts.get('waiting') %}disabled{% endif %}
+              data-confirm="Remove all waiting entries from the queue?">Remove all waiting…</button>
+    {%- elif q.view == 'review' %}
+      <button type="button" class="secondary" data-bulk-replace-all title="Replace the originals of all files with a finished encode">Replace all finished…</button>
+      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" name="all" value="1"
+              data-confirm="Hide all awaiting-review entries shown here (with the search, if any)? The encodes stay in the output folder and on the Files page.">Dismiss all shown</button>
+    {%- elif q.view == 'originals' %}
+      <span class="inline-field st-end"><select name="older_than" form="kept-older-form" aria-label="Kept longer than">
+        {% for d in (7, 30, 90, 180, 365) %}<option value="{{ d }}">kept more than {{ d }} days</option>{% endfor %}
+      </select><button class="danger" form="kept-older-form" title="Delete all originals kept longer than this, permanently">Delete…</button></span>
+    {%- else %}
+      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" name="all" value="1"
+              data-confirm="Hide all entries shown here? Nothing is deleted.">Dismiss all shown</button>
+      <span class="inline-field st-end"><select name="older_than" form="older-form" aria-label="Older than">
+        {% for d in (1, 7, 30) %}<option value="{{ d }}">older than {{ d }} day{{ 's' if d != 1 }}</option>{% endfor %}
+      </select><button class="secondary" form="older-form" data-older>Dismiss</button></span>
+      <button class="danger" formaction="{{ url_for('results_clear') }}"
+              data-confirm="Delete the history data? This forgets every encode result (done, failed …), deletes finished batch files, logs of failed encodes and results of replace jobs, and all dismissals. Encoded files are not touched.">Delete history data…</button>
+    {%- endif %}
+      <button type="button" class="secondary about-list" popovertarget="{{ tab_info }}" aria-haspopup="dialog">About this list</button>{# below 1120 px there is no room for the ⓘ #}
+    </div>
+  </form>
+    <p class="list-summary" {% if not q.summary %}hidden{% endif %} data-summary-line><span data-view-summary>{{ q.summary }}</span>
+    {%- if q.view == 'originals' %} {{ 'Deleted automatically after %d days' % q.kept_auto_days if q.kept_auto_days else 'Never deleted automatically' }} (<a href="{{ url_for('settings', section='replace') }}">change</a>).
+    {%- elif q.view == 'history' and q.keep_days %} · older than {{ q.keep_days }} days are hidden (<a href="{{ url_for('settings', section='status') }}">change</a>){% endif %}</p>
+  </div>
   {% call info_panel(tab_info, views[q.view], "Web-UI#" ~ {'queue': 'queue', 'review': 'awaiting-review', 'history': 'history', 'originals': 'kept-originals'}[q.view]) %}
     {% if q.view == 'queue' %}
     <ul><li>Reorder waiting entries by dragging the handle, with the arrows, or with Move to top / bottom. Not while a column is sorted.</li>
@@ -106,137 +211,62 @@
     {% endif %}
     <p class="meta">Lists show 100 entries at a time. Progress and counts update every few seconds.</p>
   {% endcall %}
-  </div>
-  {#- Phones: search, Select all and More share one row (both forms display: contents) #}
-  <div class="list-tools">
-  <form class="filters queue-filter" method="get" data-queue-filter data-view="{{ q.view }}" data-sort="{{ q.sort.get('sort', '') }}" data-dir="{{ q.sort.get('dir', '') }}">
-    {% if q.view == 'queue' %}
-      <select name="state" aria-label="Show">
-        <option value="">All</option>
-        {% for key, label in [('encoding', 'Encoding'), ('waiting', 'Waiting')] %}
-          <option value="{{ key }}" {% if q.state == key %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-        {% if q.counts.get('removed') or q.state == 'removed' %}<option value="removed" {% if q.state == 'removed' %}selected{% endif %}>Removed ({{ q.counts.get('removed', 0)|count }})</option>{% endif %}
-      </select>
-    {% elif q.view == 'history' %}
-      <select name="state" aria-label="Show">
-        <option value="">All results</option>
-        {% for key in q.history_results %}
-          <option value="{{ key }}" {% if q.state == key %}selected{% endif %}>{{ 'Replaced' if key == 'REPLACED' else q.states.get(key, key) }}</option>
-        {% endfor %}
-      </select>
-    {% endif %}
-    <input type="search" name="q" value="{{ q.q }}" placeholder="Search name or folder" aria-label="Search this list" data-queue-search>
-    <noscript><input type="hidden" name="view" value="{{ q.view }}"><button>Show</button></noscript>
-    <span class="col-menu-slot" data-col-menu="status:{{ q.view }}"></span>
-  </form>
-  <form id="bulk" class="row-actions queue-tools" method="post" action="{{ url_for('queue_remove') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" value="{{ url_for('status', view=q.view) }}" data-next>
-    <input type="hidden" name="view" value="{{ q.view }}">
-    <input type="hidden" name="state" value="{{ q.state }}" data-state>
-    <input type="hidden" name="q" value="{{ q.q }}" data-q>
-    <span data-matching-keys hidden></span>{# "Select all N matching": the keys not shown as rows #}
-    <label class="select-all-phone"><input type="checkbox" data-select-all aria-label="Select all shown"> <span class="sa-long">Select all shown</span><span class="sa-short">All</span></label>{# phones: the table header with its checkbox is hidden #}
-    {#- Buttons for the ticked entries (phones: a bar at the bottom while something is ticked), then the
-        ones for the whole list (phones: in the More menu) #}
-    <div class="bulk-sel" data-bulk-sel>
-    {%- if q.view == 'queue' %}
-      <button class="secondary" formaction="{{ url_for('queue_move') }}" name="op" value="top" data-needs-selection disabled title="Encode the selected waiting entries first">Move to top</button>
-      <button class="secondary" formaction="{{ url_for('queue_move') }}" name="op" value="bottom" data-needs-selection disabled title="Encode the selected waiting entries last">Move to bottom</button>
-      <button class="secondary" data-needs-selection disabled>Remove selected</button>
-    {%- elif q.view == 'review' %}
-      <button type="button" class="secondary" data-bulk-replace-selected data-needs-selection disabled title="Replace the originals of the selected files">Replace selected…</button>
-      <button type="button" class="danger" data-delete-encodes-selected data-needs-selection disabled title="Delete the selected encodes, optionally encode the files again with another preset">Delete selected…</button>
-      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" data-needs-selection disabled title="Hide the selected entries here; the encodes stay where they are">Dismiss selected</button>
-    {%- elif q.view == 'originals' %}
-      <button class="danger" formaction="{{ url_for('originals_delete') }}" data-needs-selection data-confirm-delete disabled title="Delete the selected originals permanently">Delete selected…</button>
-      {% if q.kept_blocked %}<label class="inline-field small" data-tip="Originals whose replacement is missing or can't be checked are skipped unless this is ticked"><input type="checkbox" name="force" value="1"> Also when the replacement is missing</label>{% endif %}
-    {%- else %}
-      <button class="secondary" formaction="{{ url_for('queue_again') }}" data-needs-selection disabled title="Queue the selected failed or stopped files again">Queue again</button>
-      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" data-needs-selection disabled title="Hide the selected entries here; nothing is deleted">Dismiss selected</button>
-    {%- endif %}
-    </div>
-    <button type="button" class="secondary more-btn" data-more-toggle aria-expanded="false" aria-controls="bulk-more" aria-label="More actions"><span class="more-label">More</span> {{ icon('dots') }}</button>
-    <div class="bulk-all" id="bulk-more" data-more-menu>
-    {%- if q.view == 'queue' %}
-      <button class="danger" name="all" value="1" data-remove-all {% if not q.counts.get('waiting') %}disabled{% endif %}
-              onclick="return confirm('Remove all waiting entries from the queue?')">Remove all waiting</button>
-    {%- elif q.view == 'review' %}
-      <button type="button" class="secondary" data-bulk-replace-all title="Replace the originals of all files with a finished encode">Replace all finished…</button>
-      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" name="all" value="1"
-              onclick="return confirm('Hide all awaiting-review entries shown here (with the search, if any)? The encodes stay in the output folder and on the Files page.')">Dismiss all shown</button>
-    {%- elif q.view == 'originals' %}
-      <span class="inline-field"><select name="older_than" form="kept-older-form" aria-label="Kept longer than">
-        {% for d in (7, 30, 90, 180, 365) %}<option value="{{ d }}">kept more than {{ d }} days</option>{% endfor %}
-      </select><button class="danger" form="kept-older-form" title="Delete all originals kept longer than this, permanently">Delete…</button></span>
-    {%- else %}
-      <button class="secondary" formaction="{{ url_for('status_dismiss') }}" name="all" value="1"
-              onclick="return confirm('Hide all entries shown here? Nothing is deleted.')">Dismiss all shown</button>
-      <span class="inline-field"><select name="older_than" form="older-form" aria-label="Older than">
-        {% for d in (1, 7, 30) %}<option value="{{ d }}">older than {{ d }} day{{ 's' if d != 1 }}</option>{% endfor %}
-      </select><button class="secondary" form="older-form" data-older>Dismiss</button></span>
-      <button class="danger" formaction="{{ url_for('results_clear') }}"
-              onclick="return confirm('Delete the history data? This forgets every encode result (done, failed …), deletes finished batch files, logs of failed encodes and results of replace jobs, and all dismissals. Encoded files are not touched.')">Delete history data…</button>
-    {%- endif %}
-      <button type="button" class="secondary about-list" popovertarget="{{ tab_info }}" aria-haspopup="dialog">About this list</button>{# phones: the tabs leave no room for the ⓘ #}
-    </div>
-  </form>
-  </div>
-  <nav class="sort-bar status-sort" aria-label="Sort the list">{# phones: the table header is hidden #}
-    <span class="muted small">Sort by</span>
-    {% for f in q.fields %}<a class="sort-chip{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}"
-       aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a>{% endfor %}
-  </nav>
   <p class="select-matching small" data-select-matching hidden></p>
   {% if q.view == 'originals' %}
-  <form id="kept-older-form" method="post" action="{{ url_for('originals_delete') }}" data-confirm="Delete all originals that were kept longer than the chosen time, permanently? This cannot be undone.">
+  <form id="kept-older-form" method="post" action="{{ url_for('originals_delete') }}" data-json data-confirm="Delete all originals that were kept longer than the chosen time, permanently? This cannot be undone.">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ url_for('status', view='originals') }}">
   </form>
-  <p class="muted small" data-kept-summary>{{ q.shown_total|count }} original{{ '' if q.shown_total == 1 else 's' }} kept, {{ q.kept_total|size }} in total{% if q.kept_saved %}; {% if q.kept_saved[0] >= 0 %}replacing them saved {{ q.kept_saved[0]|size }}{% else %}their replacements are {{ (-q.kept_saved[0])|size }} larger{% endif %}{% if q.kept_saved[1] < q.shown_total %} (recorded for {{ q.kept_saved[1]|count }} of them){% endif %}{% endif %} ·
-    {% if q.kept_auto_days %}deleted automatically after {{ q.kept_auto_days }} days{% else %}never deleted automatically{% endif %} (<a href="{{ url_for('settings', section='replace') }}">change</a>)</p>
-  {% endif %}
-  {% if q.view == 'review' %}
-  <p class="muted small" data-view-summary {% if not q.review_summary %}hidden{% endif %}>{{ q.review_summary }}</p>
-  {% endif %}
-  {% if q.view == 'history' %}
-  <form id="older-form" method="post" action="{{ url_for('status_dismiss') }}">{# own form: its select must not travel with the other buttons #}
+  {% elif q.view == 'history' %}
+  <form id="older-form" method="post" action="{{ url_for('status_dismiss') }}" data-json>{# own form: its select must not travel with the other buttons #}
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ url_for('status', view='history') }}">
     <input type="hidden" name="view" value="history">
     <input type="hidden" name="state" value="{{ q.state }}" data-state>
   </form>
   {% endif %}
+  <div data-list>
   <div class="table-wrap">
-    <table class="queue-table queue-{{ q.view }}" data-resizable="status:{{ q.view }}">
+    <table class="queue-table queue-{{ q.view }}" data-resizable="status:{{ q.view }}" data-widths-from="1120">
       <thead><tr>{% if q.view == 'queue' %}<th class="grip"></th>{% endif %}<th class="check"><input type="checkbox" data-select-all aria-label="Select all entries shown"></th>
         {% if q.view == 'queue' %}<th class="num">#</th>{% endif %}
-        {% for f in q.fields %}<th data-col="{{ f }}" data-label="{{ q.fields[f] }}"{% if f in q.hidden_default %} data-hidden-default{% endif %} aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}"><a class="sort-link{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}" title="Sort: ascending → descending → off">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a></th>{% endfor %}
-        <th class="col-rest">{% if q.view == 'originals' %}Replacement{% endif %}</th></tr></thead>
+        {% for f in q.fields %}<th data-col="{{ f }}" class="c-{{ f }}" data-label="{{ q.fields[f] }}"{% if f in q.hidden_default %} data-hidden-default{% endif %} aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}"><a class="sort-link{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}" title="Sort: ascending → descending → off">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a></th>{% endfor %}
+        <th class="col-rest">{% if q.view == 'originals' %}Replacement{% else %}<span class="visually-hidden">Actions</span>{% endif %}</th></tr></thead>
       <tbody data-queue-rows data-total="{{ q.shown_total }}">{% with rows=q.rows, states=q.states, view=q.view, can_move=q.can_move %}{% include "_queue_rows.html" %}{% endwith %}</tbody>
     </table>
   </div>
-  <p class="muted small" data-queue-empty {% if q.rows %}hidden{% endif %}>{{ {'queue': 'Nothing queued.', 'review': 'No finished encodes are waiting to be replaced.', 'history': 'No history yet.', 'originals': 'No originals are kept.'}[q.view] }}</p>
-  <p class="muted small" data-queue-shown {% if not q.more_url %}hidden{% endif %}>Showing <span data-shown>{{ q.rows|length|count }}</span> of <span data-total>{{ q.shown_total|count }}</span></p>
-  {% if q.more_url %}<button type="button" class="secondary" data-queue-more="{{ q.more_url }}">Show more</button>{% endif %}
+  <p class="list-empty" data-queue-empty data-empty="{{ {'queue': 'Nothing queued.', 'review': 'No finished encodes are waiting to be replaced.', 'history': 'No history yet.', 'originals': 'No originals are kept.'}[q.view] }}" {% if q.rows %}hidden{% endif %}>{{ 'No entry matches.' if q.q or q.state else {'queue': 'Nothing queued.', 'review': 'No finished encodes are waiting to be replaced.', 'history': 'No history yet.', 'originals': 'No originals are kept.'}[q.view] }}</p>
+  <div class="list-more" data-queue-shown {% if not q.more_url %}hidden{% endif %}><button type="button" class="secondary" data-queue-more="{{ q.more_url or '' }}">Show more</button>
+    <span class="muted small">Showing <span data-shown>{{ q.rows|length|count }}</span> of <span data-total>{{ q.shown_total|count }}</span></span></div>
+  </div>
 </section>
 
+{#- Tablet widths: the ⋯ of a waiting entry opens this one menu (static/status.js) #}
+<div popover class="info-pop menu-pop" id="row-menu" role="group" aria-label="Actions for this entry">
+  <button type="button" class="menu-item" data-row-op="top">{{ icon('to-top') }}Move to top</button>
+  <button type="button" class="menu-item" data-row-op="up">{{ icon('chevron-up') }}Move up</button>
+  <button type="button" class="menu-item" data-row-op="down">{{ icon('chevron') }}Move down</button>
+  <button type="button" class="menu-item" data-row-op="bottom">{{ icon('to-bottom') }}Move to bottom</button>
+  <button type="button" class="menu-item" data-row-op="remove">{{ icon('close') }}Remove from the queue</button>
+</div>
+
 <section class="panel" id="scan">
-  <div class="head-line"><h2>Scan</h2>{% call info("Scan", "Scanning") %}
+  <div class="page-head"><div class="head-line"><h2>Scan</h2>{% call info("Scan", "Scanning") %}
     <p>A scan reads every video of the shares with ffprobe and offers the ones worth encoding. Later scans only read new or changed files.</p>
     <p>A scan of whole shares shows its progress here: first listing the files, then reading them.</p>
   {% endcall %}</div>
-  <p>Last scan: {{ last_scan|localtime }}</p>
-  <p class="muted">Automatic rescan: {% if auto_interval %}every {{ auto_interval }} min, next {{ 'now' if auto_next <= now() else 'at ' ~ auto_next|localtime }}{% else %}off{% endif %} · <a href="{{ url_for('settings', section='scans') }}">change</a></p>
+    <form method="post" action="{{ url_for('start_scan') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="secondary" data-scan-now {% if scan_state.running %}disabled{% endif %}>Scan now</button></form></div>
   {% include "_scan_progress.html" %}
+  <p class="scan-last">Last scan: {{ last_scan|localtime }}</p>
+  <p class="muted small">Automatic rescan: {% if auto_interval %}every {{ auto_interval }} min, next {{ 'now' if auto_next <= now() else 'at ' ~ auto_next|localtime }}{% else %}off{% endif %} · <a href="{{ url_for('settings', section='scans') }}">change</a></p>
   {% if scan_state.summary %}<p class="flash ok">Finished ({{ scan_state.finished|localtime }}): {{ scan_state.summary }}</p>{% endif %}
   {% if scan_state.error %}<p class="flash error">{{ scan_state.error }}</p>{% endif %}
 </section>
 
 {% include "_replace_dialog.html" %}
 {% include "_bulk_replace_dialog.html" %}
-{% include "_delete_encode_dialog.html" %}
+{% set delete_json = true %}{% include "_delete_encode_dialog.html" %}
 <script src="{{ url_for('static', filename='replaceprogress.js') }}"></script>
 <script src="{{ url_for('static', filename='replace.js') }}"></script>
 <script src="{{ url_for('static', filename='bulkreplace.js') }}"></script>

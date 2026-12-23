@@ -509,41 +509,81 @@ th.sel, td.sel { width: 2rem; padding-right: 0; }
 .sel-actions { display: contents; }
 
 /* ─── Status page ──────────────────────────────────────────────────────────── */
-.now-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.now-pct { font-size: 1.9rem; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.now-file { margin: .15rem 0 .7rem; font-weight: 600; overflow-wrap: anywhere; }
-/* Status entries: folder as a small line above the file name, so the name stands alone */
-.entry .entry-where { display: block; font-size: .76rem; line-height: 1.25; color: var(--muted); font-weight: 400; }
-.entry .entry-file { display: block; line-height: 1.3; }
-@media (min-width: 721px) { .queue-table tr:has(> td.entry) > td { padding-top: .35rem; padding-bottom: .35rem; } }
-.now-stats { margin: .55rem 0 0; font-variant-numeric: tabular-nums; }
-/* A paused encode: the bars stand still in a muted color */
-[data-current].held .meter > span { background: var(--muted); }
-.now-held { font-weight: 600; color: var(--text); }
-.now-overall { font-size: .9rem; font-weight: 500; letter-spacing: 0; }
+/* The running encode: the page's big block (--hero: white text in Modern, --h-text in the other themes).
+   data-state idle = an ordinary card that says why nothing encodes */
+.hero { --h-text: #fff; --h-line: rgb(255 255 255 / .22); --h-track: rgb(255 255 255 / .1); --focus: #fff; position: relative; margin-bottom: 1rem; padding: 1.35rem 1.5rem;
+  border: 1px solid rgb(255 255 255 / .16); border-radius: calc(var(--radius) * 1.25); background: var(--hero); color: var(--h-text); box-shadow: var(--hero-shadow); }
+.hero[data-state="idle"] { --h-text: var(--text); --hero-muted: var(--muted); --focus: var(--link); background: var(--surface); border-color: var(--card-border); box-shadow: var(--shadow); }
+.hero .info-pop { --focus: var(--link); color: var(--text); }
+.hero-top, .hero-idle { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem 1.5rem; }
+.hero-idle { align-items: center; flex-wrap: wrap; }
+.hero-idle .hero-main { flex: 1 1 18rem; }
+.hero-main { flex: 1; min-width: 0; }
+.hero-main > p { margin: 0; }
+.hero-line { display: flex; align-items: center; gap: .4rem; min-height: 1.5rem; color: var(--hero-muted); }
+.hero-line > .i { width: 1.05rem; height: 1.05rem; }
+.hero .hero-line .info-btn { color: inherit; }
+.hero-label { margin: 0; font-size: .76rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--hero-muted); font-variant-numeric: tabular-nums; }
+.hero-idle h2 { margin: .3rem 0 .25rem; font-size: 1.375rem; letter-spacing: -.01em; }
+.hero-pct { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7rem; margin-top: .35rem !important; font-variant-numeric: tabular-nums; }
+.hero-pct strong { font-size: 3.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.hero-pct .unit { font-size: 1.6rem; font-weight: 700; }
+.hero-overall, .hero-sub { font-size: .875rem; color: var(--hero-muted); }
+.hero-sub { display: none; }
+.hero-file { margin-top: .5rem !important; font-size: 1.125rem; font-weight: 650; overflow-wrap: anywhere; }
+.hero-file.entry .entry-where { margin-bottom: .1rem; font-size: .84rem; color: var(--hero-muted); }
+.hero-note { margin: .8rem 0 0; padding: .5rem .8rem; border-radius: var(--radius-sm); background: rgb(0 0 0 / .28); font-size: .88rem; }
+:where(.hero) .meter { background: var(--h-track); }
+.hero .meter { margin-top: .9rem; }
+:where(.hero) .meter > span { background: var(--hero-bar); }
+.hero-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.hero-actions form { display: contents; }
+.hero-actions .i { width: 1.05rem; height: 1.05rem; }
+.hero-actions button > span:not([hidden]) { display: inline-flex; align-items: center; gap: .4rem; }
+.lbl-short { display: none !important; }
+:where(.hero:not([data-state="idle"])) button.secondary { background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .55); color: #fff; }
+:where(.hero:not([data-state="idle"])) button.secondary:hover:not(:disabled) { background: rgb(255 255 255 / .24); }
+:where(.hero) button.hero-stop { background: #fff; border-color: #fff; color: #8f1d17; }
+:where(.hero) button.hero-stop:hover:not(:disabled) { background: #ffe9e6; }
+a.button.primary { background: var(--accent); border-color: transparent; color: var(--accent-text); }
+a.button.primary:hover { background: var(--accent-hover); }
+/* Speed, time left, preset, source; the lines between them vanish where a row wraps */
+.hero-stats { display: flex; flex-wrap: wrap; gap: .7rem 0; margin: 1rem 0 0 -1.3rem; clip-path: inset(0 0 0 1.25rem); }
+.hero-stats > div { padding: 0 1.3rem; border-left: 1px solid var(--h-line); min-width: 0; }
+.hero-stats dt { font-size: .74rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--hero-muted); }
+.hero-stats dd { margin: .1rem 0 0; font-size: .95rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* A paused encode: the bar stands still in a muted color */
+.hero[data-state="held"] { --hero-bar: #cfcac0; }
 /* Encodes in several steps: one row per step (label, bar, info) instead of the big bar */
 [data-current]:has(.now-steps:not([hidden])) > .meter.big { display: none; }
 .now-steps { display: grid; grid-template-columns: auto minmax(4rem, 1fr) auto; align-items: center; gap: .45rem .9rem;
-  margin-top: .2rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  margin-top: .9rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .now-step { display: contents; }
 .now-step .meter { margin: 0; height: 8px; }
-.now-step .step-label { color: var(--muted); }
-.now-step .step-info { color: var(--muted); text-align: right; white-space: nowrap; }
-.now-step.active .step-label, .now-step.active .step-info { color: var(--text); font-weight: 600; }
-.now-step.done .meter > span { background: var(--viz-good); }
+.now-step .step-label { color: var(--hero-muted); }
+.now-step .step-info { color: var(--hero-muted); text-align: right; white-space: nowrap; }
+.now-step.active .step-label, .now-step.active .step-info { color: var(--h-text); font-weight: 650; }
+:where(.hero) .now-step.done .meter > span { background: #a3e3bb; }
 .now-step.next .meter > span { width: 0 !important; }
-.now-step.next .step-label, .now-step.next .step-info { opacity: .6; }
-.now-step-short { display: none; }
+/* Status entries: folder as a small line above the file name, so the name stands alone */
+.entry .entry-where { display: block; font-size: .8rem; line-height: 1.35; color: var(--muted); font-weight: 400; }
+.entry .entry-file { display: block; line-height: 1.3; }
+.entry-meta { display: none; }
+/* The answer to a button: stays in view, errors until closed */
+.page-msg:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .75rem; position: sticky; top: calc(var(--header-h) + .6rem); z-index: 24; margin: 0 0 1rem;
+  padding: .55rem .6rem .55rem .9rem; box-shadow: var(--shadow-pop); }
+.page-msg .icon-btn { color: inherit; }
+.scan-msg.warn { background: var(--warn-bg); color: var(--warn); }
+.live-lost { color: var(--warn); }
+.page-status { overflow-anchor: none; }           /* status.js keeps the place itself (keepPlace) */
+.page-status .panel { margin-bottom: 1rem; }
 /* A tab or filter that takes a moment to load (static/status.js, static/files.js): the old list dims */
-.status-tab.tab-loading .table-wrap, .status-tab.tab-loading .queue-tools,
+.status-tab.tab-loading :is([data-list], .list-summary, .st-bulk > *),
 .files-main.soft-loading .tree, .files-main.soft-loading .result-line { opacity: .5; transition: opacity .15s; pointer-events: none; }
 /* Segmented tabs: a track with the current one raised (Status tabs, preset editor, .seg in the settings) */
 .view-tabs { display: inline-flex; gap: 2px; margin: 0 0 .9rem; padding: 3px; border-radius: 12px; background: var(--track);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .view-tabs::-webkit-scrollbar { display: none; }
-.tabs-line { display: flex; align-items: center; gap: .25rem; }
-.tabs-line > .view-tabs { flex: 0 1 auto; min-width: 0; }
-.tabs-line > .info-btn { margin: 0 0 .9rem .25rem; }
 .view-tabs a { display: flex; align-items: center; gap: .5rem; min-height: 2.125rem; padding: 0 .75rem; border-radius: 9px; color: var(--muted); text-decoration: none;
   font-weight: 600; white-space: nowrap; transition: background-color var(--dur-hover) ease-out, color var(--dur-hover) ease-out; }
 .view-tabs .tab-short { display: none; }
@@ -553,20 +593,60 @@ th.sel, td.sel { width: 2rem; padding-right: 0; }
   background: var(--surface-3); color: var(--text); }
 .view-tabs a:not([aria-current]) .tab-count { background: none; }
 .inline-form { display: inline; margin: 0; }
-.status-sort { display: none; }
 .select-all-phone { display: none; }
-.inline-field { display: inline-flex; gap: .35rem; align-items: center; }
-.queue-tools { margin: 0 0 .7rem; }
+.inline-field { display: inline-flex; gap: .4rem; align-items: center; }
+/* Head of the lists, first line: tabs, result filter, search, Columns, ⓘ; second line: buttons for the
+   ticked entries, then the ones for the whole list, summary. The forms lend their children to .st-tools */
+.status-tab { padding: .95rem 1.05rem .5rem; }
+.st-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .5rem; margin-bottom: .5rem; }
+.st-tools::before { content: ""; order: 4; flex-basis: 100%; height: 0; }
+.st-tools > .view-tabs { order: 1; margin: 0; min-width: 0; }
+.st-state { order: 2; margin-left: auto; width: 8.2rem; }
+.st-find { order: 3; display: flex; flex: 1 1 19rem; max-width: 25.5rem; align-items: center; justify-content: flex-end; gap: .5rem; min-width: 0; }
+.st-tools:not(:has(.st-state)) .st-find { margin-left: auto; }
+.st-find input[type=search] { flex: 1 1 14.5rem; width: 14.5rem; min-width: 9rem; padding-left: 2.2rem;
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat .75rem center; }
+.st-find .col-menu-slot { margin-left: 0; }
+.st-bulk, .bulk-sel, .bulk-all { display: contents; }
+.st-bulk button, .bulk-sel > label { order: 5; }
+/* (low specificity: the themes' own buttons and badges win) */
+:where(.st-bulk) button.danger { background: var(--btn); border-color: var(--border-strong); }
+:where(.queue-table) .badge { background: var(--surface-3); }
+.bulk-sel > label.inline { color: var(--text); }
+.bulk-all > :is(button, .inline-field) { order: 6; }
+.bulk-all > .st-end { margin-left: auto; }
+.bulk-sel:not(.float-bar) .sel-count, .menu-sort, .more-btn, .about-list { display: none; }
+.sel-count { font-weight: 650; font-variant-numeric: tabular-nums; }
+.list-summary { order: 7; flex-basis: 100%; margin: 0; color: var(--muted); font-size: .84rem; }
+.status-tab:has(.queue-queue) .list-summary { flex-basis: auto; margin-left: auto; }
+.list-empty { margin: 0; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+.table-wrap:has(+ .list-empty:not([hidden])) { display: none; }
+.list-more { display: flex; align-items: center; justify-content: center; gap: .9rem; padding: .8rem 0 .6rem; }
+.row-btns { display: inline-flex; }
+.row-menu-btn { display: none; }
+.row-btn { --control-h: 2rem; padding: 0 .7rem; font-size: .82rem; }
+.preset-source { display: block; color: var(--muted); font-size: .8rem; }
+.scan-last { margin: .9rem 0 .15rem; }
 .queue-table .check { width: 2rem; }
-.queue-table tr.is-current td { background: var(--accent-soft); }
-.queue-table td.grip { width: 1.4rem; padding-right: 0; }
+.queue-table tbody tr:not(.run-divider) > td { height: 3.6rem; }
+@media (min-width: 721px) { .queue-table tr:has(> td.entry) > td { padding: .5rem .45rem; } .queue-table th { padding-inline: .45rem; } }
+.queue-table td:is(.c-codec, .c-res, .c-bitrate, .c-size, .c-preset, .c-at, .c-kept, .c-repl) { font-size: .9rem; }
+.queue-table td.c-preset { font-size: .85rem; }
+.queue-table td.c-at, .queue-table td.c-kept { font-size: .82rem; min-width: 6.4rem; }
+.queue-table :is(th, td):is(.c-size, .c-saved, .c-bitrate) { text-align: right; }
+.queue-table .qstate, .queue-table .result, .queue-table .badge { white-space: nowrap; font-variant-numeric: tabular-nums; }
+tbody tr:has(> td.check input:checked) td { background: var(--accent-soft); }
+.badge-err { background: var(--err-bg) !important; color: var(--err) !important; }
+.queue-table :is(th, td).grip { width: 1.4rem; padding-inline: 0; }
+.queue-table :is(th, td).check { padding-inline: .45rem .3rem; }
 .grip-handle { display: inline-flex; font-size: 1.2rem; color: var(--muted); cursor: grab; touch-action: none; }
 .grip-handle:hover { color: var(--text); }
 .queue-table td.move { white-space: nowrap; text-align: right; }
 .queue-table tr.dragging { opacity: .45; }
 .queue-table tr.drop-before > td { box-shadow: inset 0 2px 0 var(--accent); }
 .queue-table tr.drop-after > td { box-shadow: inset 0 -2px 0 var(--accent); }
-.queue-table tr.run-divider td { padding: .45rem .7rem; font-size: .8rem; font-weight: 600; white-space: normal; color: var(--info); background: var(--info-bg); border-top: 1px solid var(--border); }
+.queue-table tr.run-divider td { padding: .5rem .7rem; font-size: .8rem; white-space: normal; background: var(--surface-2); }
+.run-divider strong { font-weight: 650; letter-spacing: .06em; text-transform: uppercase; font-size: .76rem; }
 .qrun { white-space: nowrap; }
 /* Cells that may wrap do so only between groups (.nw spans, date | time, words); .line = one line
    per value (bitrate before | after the encode, saved amount | percentage) */
@@ -594,12 +674,12 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .files-level th[data-col="status"] { --col-min: 9.5rem; }
 .files-level th.actions { width: 1px; }                         /* as narrow as its buttons (fixed widths: columns.js) */
 .files-level table:not(:has(td.actions > *)) :is(th, td).actions { display: none; }   /* no file of the folder has one */
-.queue-table th.num { width: 3rem; }
+.queue-table :is(th, td).num:not([class*="c-"]) { width: 2rem; padding-inline: .2rem; text-align: right; }
 .files-level th[data-col="resolution"], .files-level th[data-col="duration"] { --col-min: 4.8rem; }
 .queue-table th.col-rest { --col-min: 3.5rem; text-align: right; }
 .queue-review th.col-rest { --col-min: 6.5rem; }
 .queue-originals th.col-rest { --col-min: 9rem; text-align: left; }
-.queue-queue th.col-rest { --col-min: 4.5rem; }
+.queue-queue th.col-rest, .queue-history th.col-rest { --col-min: 6.5rem; }
 .col-resize { position: absolute; top: 0; bottom: 0; right: -4px; width: 9px; z-index: 1; cursor: col-resize; touch-action: none; }
 .col-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: var(--border); }
 .col-resize:hover::after, .col-resize:focus-visible::after, .col-resizing .col-resize:active::after { top: 0; bottom: 0; width: 2px; left: 3.5px; background: var(--accent); }
@@ -630,15 +710,62 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .col-menu-panel label.check { display: flex; gap: .5rem; align-items: center; white-space: nowrap; cursor: pointer; }
 .col-menu-panel label:has(input:disabled) { color: var(--muted); cursor: default; }
 .col-menu-reset { margin-top: .3rem; --control-h: 2rem; font-size: .82rem; }
-/* Status toolbar: result filter, search, Columns; "Select all N matching" */
-.queue-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .7rem; }
-.queue-filter input[type=search] { flex: 0 1 18rem; min-width: 10rem; }
 .select-matching { margin: 0 0 .5rem; padding: .35rem .7rem; border-radius: var(--radius-sm); background: var(--info-bg); }
 .select-matching button { --control-h: 1.8rem; font-size: .82rem; margin-left: .4rem; }
 /* Folder counts on the Files page */
 .dir-counts { color: var(--muted); font-size: .8rem; white-space: nowrap; }
-.paused-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-  background: var(--accent-soft) !important; border: 1px solid var(--accent) !important; }
+
+/* Wide layout with little room (just above its start and just above the sidebar's): the preset moves below
+   the file name, the search gets its own line */
+@media (min-width: 1120px) and (max-width: 1239px), (min-width: 1280px) and (max-width: 1399px) {
+  .queue-table .c-preset { display: none; }
+  .queue-table .entry-meta { display: block; margin-top: .1rem; font-size: .8rem; line-height: 1.35; color: var(--muted); }
+  .queue-table .entry-meta > span:not([data-part="preset"]) { display: none; }
+}
+@media (min-width: 1120px) and (max-width: 1179px), (min-width: 1280px) and (max-width: 1399px) {
+  .st-tools::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  .st-state, .st-tools:not(:has(.st-state)) .st-find { margin-left: 0; }
+  .st-find { justify-content: flex-start; }
+}
+/* Below 1120 px (tablets, half windows, phones): the list's buttons are in the More menu, those for ticked
+   entries in a floating bar, and rows show their minor columns as a line below the file name */
+@media (max-width: 1119px) {
+  .st-find { order: 5; flex: 1 1 14rem; max-width: none; justify-content: flex-start; }
+  .st-tools:not(:has(.st-state)) .st-find { margin-left: 0; }
+  .st-find input[type=search] { flex: 0 1 17rem; }
+  .st-find > .info-btn { display: none; }        /* "About this list" in the menu */
+  .lbl-long { display: none !important; }
+  .lbl-short { display: inline !important; }
+  .more-btn { display: inline-flex; position: relative; order: 6 !important; margin-left: auto; }
+  .more-dot { position: absolute; top: -.2rem; right: -.2rem; width: .65rem; height: .65rem; border: 2px solid var(--surface); border-radius: 50%; background: var(--link); box-sizing: content-box; }
+  .list-summary, .status-tab:has(.queue-queue) .list-summary { flex-basis: 100%; margin-left: 0; }
+  #bulk:not([data-ready]) .bulk-sel { display: none; }
+  .bulk-sel.float-bar:not([hidden]) { display: flex; }
+  .bulk-all { display: none; }
+  .bulk-all.open { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; position: absolute; z-index: 26; right: 0;
+    top: calc(100% + .35rem); width: min(20rem, 88vw); padding: .8rem; background: var(--pop); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+  .bulk-all > .st-end, .bulk-all > .st-state { margin-left: 0; }
+  .bulk-all .st-state { order: 0; width: 100%; }
+  .bulk-all .menu-sort { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-bottom: .3rem; }
+  .menu-label { flex-basis: 100%; font-size: .78rem; font-weight: 600; color: var(--muted); }
+  .bulk-all .about-list { display: inline-flex; }
+  .bulk-all .inline-field { display: flex; }
+  .bulk-all .inline-field select { flex: 1; min-width: 0; }
+  main:has(.bulk-sel.float-bar:not([hidden])) { padding-bottom: calc(var(--tabbar-h) + var(--sel-h, 7rem) + 2.5rem); }
+  html:has(.bulk-sel.float-bar:not([hidden])) .toasts { bottom: calc(var(--tabbar-off) + var(--sel-h, 0px) + 1.9rem); }
+}
+@media (min-width: 721px) and (max-width: 1119px) {
+  .queue-table :is(th, td):is(.c-preset, .c-res, .c-resolution, .c-bitrate, .c-state, .c-at, .c-kept) { display: none; }
+  .queue-table .col-resize { display: none; }
+  .queue-table th.c-file { width: 100%; }
+  .queue-table tr:has(> td.entry) > td { padding-block: .6rem; }
+  /* each part starts with a dot; the one at the start of a line is cut off with the margin */
+  .queue-table .entry-meta { display: flex; flex-wrap: wrap; margin: .15rem 0 0 -.9rem; clip-path: inset(0 0 0 .9rem); font-size: .8rem; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .entry-meta > span::before { content: "·"; display: inline-block; width: .9rem; text-align: center; }
+  .row-btns { display: none; }
+  .row-menu-btn { display: inline-flex; }
+}
 
 /* ─── Settings and presets ─────────────────────────────────────────────────── */
 /* Settings → Files page */
@@ -835,6 +962,11 @@ html.panel-gutter { scrollbar-gutter: stable; }
 .float-bar { position: fixed; z-index: 25; left: calc(var(--side-w) + (100vw - var(--side-w)) / 2); bottom: 1.25rem; transform: translateX(-50%); display: flex; flex-wrap: wrap;
   align-items: center; gap: .6rem; width: max-content; max-width: calc(100vw - var(--side-w) - 2rem); padding: .6rem .75rem .6rem 1.1rem; border: 1px solid var(--border); border-radius: 18px;
   background: var(--pop); box-shadow: var(--shadow-pop); }
+@media (max-width: 720px) {
+  .float-bar { left: .5rem; right: .5rem; bottom: calc(var(--tabbar-off) + .5rem); width: auto; max-width: none; transform: none; padding: .6rem .75rem; transition: bottom var(--dur-bar) var(--ease-bar); }
+  .float-bar > button { flex: 1 1 40%; padding-inline: .6rem; }
+  .float-bar > .sel-count { flex-basis: 100%; }
+}
 /* static/motion.js: a leaving row's copy, Retro's window outline */
 .motion-ghost { position: fixed; z-index: 24; margin: 0; pointer-events: none; }
 .motion-outline { position: fixed; inset: auto; margin: 0; padding: 0; border: 2px solid #000; outline: 1px solid #fff; background: none; pointer-events: none; }
@@ -978,7 +1110,7 @@ html.panel-gutter { scrollbar-gutter: stable; }
   .sel-actions > button { flex: 1 1 35%; padding-inline: .6rem; }
   main:has(.has-selection) { padding-bottom: calc(var(--tabbar-h) + var(--sel-h, 7rem) + 1.5rem); }
   html:has(.has-selection) .toasts { bottom: calc(var(--tabbar-off) + var(--sel-h, 0px) + 1rem); }
-  .scan-msg:not([hidden]) { position: fixed; z-index: 26; left: 1rem; right: 1rem; bottom: calc(var(--tabbar-off) + .5rem); box-shadow: var(--shadow-pop);
+  .scan-msg:not([hidden]):not(.page-msg) { position: fixed; z-index: 26; left: 1rem; right: 1rem; bottom: calc(var(--tabbar-off) + .5rem); box-shadow: var(--shadow-pop);
     transition: bottom var(--dur-bar) var(--ease-bar); }
   html:has(.has-selection) .scan-msg { bottom: calc(var(--tabbar-off) + var(--sel-h, 0px) + 1rem); }
   .sort-bar { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 0 .1rem; border-top: 0; }
@@ -1029,34 +1161,46 @@ html.panel-gutter { scrollbar-gutter: stable; }
   .files-level td.c-dur, .files-level td.c-added { color: var(--muted); font-size: .78rem; }
   .files-level td[data-label]::before { content: attr(data-label) ": "; }
 
-  /* Status page queue: stacked rows */
-  .view-tabs a { padding: .5rem .3rem; gap: .2rem; font-size: .84rem; }
-  .view-tabs { justify-content: space-between; gap: 0; }   /* the four tabs fit at 360 px */
-  .tabs-line > .info-btn { display: none; }   /* in the More menu: "About this list" */
+  /* Status: tabs with underlines, rows as cards: name, details, then the state with the buttons */
+  .view-tabs a { padding: .5rem .3rem; gap: .25rem; font-size: .86rem; }
+  .view-tabs { display: flex; gap: 0; padding: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px var(--border); }   /* the four tabs fit at 360 px */
+  .view-tabs a { flex: 1 1 auto; justify-content: center; border-radius: 0; }
+  .view-tabs a[aria-current] { background: none; box-shadow: inset 0 -3px var(--link); }
   .view-tabs .tab-count { padding: .03rem .35rem; font-size: .7rem; }
-  .status-sort { display: flex; margin: 0 0 .6rem; border-top: 0; padding-top: 0; }
-  .select-all-phone { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem .3rem; font-size: .88rem; }
-  .select-all-phone .sa-long { display: none; }
-  details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .75rem; }   /* 44 px tall */
-  .preset-list td a { display: inline-block; padding: .3rem 0; }
   .view-tabs .tab-long { display: none; }
   .view-tabs .tab-short { display: inline; }
+  .status-tab { padding: 0; border: 0; background: none; box-shadow: none; }
+  .st-tools { gap: .6rem; margin-bottom: .4rem; }
+  .st-tools > .view-tabs { flex: 1 1 100%; width: 100%; }
+  .st-tools .select-all-phone { order: 4; display: inline-flex; align-items: center; gap: .5rem; margin-left: .15rem; font-size: .92rem; }
+  .st-find { order: 5; flex: 1 1 0; }
+  .st-find input[type=search] { flex: 1 1 0; width: 0; min-width: 0; }
+  .st-find .col-menu-slot { display: none; }      /* phones show cards, not columns */
+  .more-btn { margin-left: 0; }
+  details:not(.dir):not(.share-card):not(.multi) > summary { padding-block: .75rem; }   /* 44 px tall */
+  .preset-list td a { display: inline-block; padding: .3rem 0; }
   .queue-table thead { display: none; }
   .queue-table, .queue-table tbody { display: block; }
-  .queue-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; padding: .55rem .3rem; border-bottom: 1px solid var(--border); }
-  .queue-table td { display: block; border: 0; padding: 0; background: none !important; }
-  .queue-table td.name { flex: 1 1 calc(100% - 5rem); min-width: 0; }
-  .queue-table td.grip { display: none; }                  /* dragging doesn't work by touch: the arrows do */
-  .queue-table tr.run-divider { display: block; padding: 0; }
-  .queue-table tr.run-divider td { display: block !important; padding: .45rem .7rem; background: var(--info-bg) !important; }
-  .queue-table td.small { order: 5; color: var(--muted); margin-left: 2.5rem; }
-  .queue-table td.small + td.small { margin-left: 0; }          /* the details flow on, indented once */
-  .queue-table td.small:empty { display: none; }                /* e.g. not probed, no preset on record */
+  .queue-table tbody tr:not(.run-divider) { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; position: relative; padding: .8rem .15rem .6rem 2.7rem; border-bottom: 1px solid var(--border); }
+  .queue-table tbody tr:not(.run-divider) > td { display: block; height: auto; border: 0; padding: 0; background: none !important; }
+  .queue-table tbody tr:not(.run-divider) > td:is(.grip, .num:not([class*="c-"]), :empty) { display: none; }   /* dragging doesn't work by touch: the arrows do */
+  .queue-table tbody tr:has(> td.check input:checked) { background: var(--accent-soft); }
+  .queue-table tbody tr > td.check:not(:empty) { position: absolute; left: 0; top: .15rem; width: 2.5rem; height: 2.75rem; display: grid; place-items: center; }
+  .queue-table tbody tr > td.name { flex: 1 1 100%; min-width: 0; }
+  .queue-table td:is(.c-codec, .c-res, .c-bitrate, .c-size, .c-saved, .c-preset, .c-at, .c-kept) { order: 2; font-size: .86rem; color: var(--muted); text-align: left; }
+  .queue-table td.c-codec .codec { font-size: .75rem; }
+  .queue-table td:is(.c-preset, .c-at, .c-kept) { order: 3; }
+  .queue-review tbody tr:not(.run-divider)::after { display: none; }        /* its buttons follow the details */
+  .queue-table tbody tr:not(.run-divider)::after { content: ""; order: 4; flex-basis: 100%; height: 0; margin-top: -.3rem; }   /* line break before state and buttons */
+  .queue-table td:is(.c-state, .c-status, .c-repl) { order: 5; }
+  .queue-table tbody tr > td:last-child:not(.c-repl) { order: 6; display: flex; align-items: center; margin-left: auto; min-height: 2.25rem; }
+  .queue-table td.move .icon-btn { margin-block: -.25rem; }
   .queue-table td .line { display: inline; }
   .queue-table td .line + .line::before { content: " "; }
   .queue-table .phone-label { display: inline; }
-  .queue-table td:last-child { order: 6; margin-left: auto; }
-  .queue-table tr.is-current { background: var(--accent-soft); border-radius: var(--radius-sm); }
+  .preset-source { display: inline; }
+  .queue-table tr.run-divider { display: block; }
+  .queue-table tr.run-divider td { display: block; }
 
   .settings { grid-template-columns: 1fr; gap: .9rem; }
   .range-head { display: none; }
@@ -1203,9 +1347,8 @@ input.medium { max-width: 26rem; }
 .tab-icon { position: relative; display: inline-flex; }
 
 /* ─── Phone-only parts, hidden on wider screens ───────────────────────────── */
-.bulk-sel, .bulk-all { display: contents; }
-.more-btn, .cur-toggle, .crumb-bar, .about-list { display: none; }
-.cur-toggle .i { transition: transform .2s ease; }
+.cur-toggle, .crumb-bar { display: none; }
+.cur-toggle .i { transition: transform var(--dur-fold) var(--ease-fold); }
 [data-current-panel].open .cur-toggle .i { transform: rotate(180deg); }
 /* Pull to refresh in the installed app (phone.js) */
 .ptr { position: fixed; z-index: 35; left: 50%; top: calc(var(--header-h) + .4rem); width: 2.4rem; height: 2.4rem; display: grid; place-items: center;
@@ -1272,64 +1415,30 @@ input.medium { max-width: 26rem; }
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
 
-  /* Status: the buttons for ticked entries are a bar at the bottom while something is ticked
-     (status.js: .has-selection); the ones for the whole list are in the More menu */
-  /* Search, Select all and More in one row: both forms only lend their children to .list-tools */
-  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .6rem; position: relative; }
-  .list-tools > form { display: contents; }
-  .list-tools .select-all-phone { order: 1; margin: 0 0 0 .3rem; min-width: var(--tap); }
-  .list-tools input[type=search] { order: 2; flex: 1 1 0; min-width: 0; }
-  .list-tools .more-btn { order: 3; margin-left: 0; width: var(--tap); padding: 0; }
-  .list-tools .more-label { display: none; }
-  .list-tools .queue-filter select { order: 4; flex: 1 1 100%; }
-  .list-tools .col-menu-slot { display: none; }   /* phones show cards, not columns */
-  .bulk-sel { display: none; }
-  #bulk.has-selection .bulk-sel { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; position: fixed; z-index: 25; left: .5rem; right: .5rem;
-    bottom: calc(var(--tabbar-off) + .5rem); padding: .6rem .75rem; background: var(--pop);
-    border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 -6px 24px rgb(0 0 0 / .25); transition: bottom var(--dur-bar) var(--ease-bar); }
-  .bulk-sel > button { flex: 1 1 40%; padding-inline: .6rem; }
-  .bulk-sel > label { flex-basis: 100%; }
-  .more-btn { display: inline-flex; }
-  .bulk-all { display: none; }
-  .bulk-all.open { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; position: absolute; z-index: 22; right: 0;
-    top: calc(100% + .35rem); width: min(19rem, 88vw); padding: .7rem; background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); box-shadow: var(--shadow-pop); }
-  .bulk-all .about-list { display: inline-flex; }
-  .bulk-all .inline-field { display: flex; }
-  .bulk-all .inline-field select { flex: 1; min-width: 0; }
-
-  /* Status: the current encode is one line that stays below the header; the chevron opens it */
-  [data-current-panel]:has([data-current]:not([hidden])) { position: sticky; top: var(--header-h); z-index: 15; box-shadow: var(--shadow-pop); }
-  [data-current-panel]:not(.open) { padding: .6rem .8rem; }
-  [data-current-panel]:not(.open) > .page-head, [data-current-panel]:not(.open) [data-no-stop],
-  [data-current-panel]:not(.open) [data-held] { display: none; }
-  [data-current-panel]:not(.open) [data-idle] { margin: 0; color: var(--muted); font-size: .9rem; }
-  [data-current-panel]:not(.open) [data-current]:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center; gap: .3rem .6rem; }
-  [data-current-panel]:not(.open) .now-head { display: contents; }
-  [data-current-panel]:not(.open) .now-head .muted, [data-current-panel]:not(.open) .entry-where,
-  [data-current-panel]:not(.open) .now-fps { display: none; }
-  [data-current-panel]:not(.open) .now-pct { font-size: 1.05rem; }
-  [data-current-panel]:not(.open) .now-file { margin: 0; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  [data-current-panel]:not(.open) .now-file .entry-file { display: inline; }
-  [data-current-panel]:not(.open) .meter { grid-column: 1 / -1; grid-row: 2; height: 6px; margin: 0; }
-  :root[data-style] [data-current-panel]:not(.open) .meter { height: 14px; }
-  [data-current-panel]:not(.open) .now-stats { margin: 0; white-space: nowrap; }
-  /* one line: the overall bar stays, the steps show as "Pass 2/2 · 27 %" */
-  [data-current-panel]:not(.open) [data-current] > .meter.big { display: block; }
-  [data-current-panel]:not(.open) .now-steps, [data-current-panel]:not(.open) .now-overall { display: none; }
-  [data-current-panel]:not(.open) .now-step-short:not([hidden]) { display: inline; }
-  [data-current-panel]:not(.open) .now-pct { white-space: nowrap; }
-  [data-current-panel]:not(.open) [data-current]:has(.now-steps:not([hidden])) .now-file { visibility: hidden; }
-  /* open: label and info on one line, the bar below */
-  .now-steps { display: flex; flex-direction: column; align-items: stretch; gap: .55rem; width: 100%; }
-  .now-steps .step-info { text-align: right; }
+  /* Status: the block shows percentage, time left, file and bar; the chevron unfolds the rest */
+  .hero { padding: 1rem 1.05rem; }
+  .hero-top { flex-wrap: wrap; gap: 0; }
+  .hero-top > .hero-main { flex: 1 1 100%; }
+  .hero-line { padding-right: 2.75rem; }
+  .hero-line > .i { display: none; }
+  .hero-pct { margin-top: .15rem !important; }
+  .hero-pct strong { font-size: 2.35rem; line-height: 1.15; }
+  .hero-pct .unit { font-size: 1.25rem; }
+  .hero-sub { display: inline; }
+  .hero-file { margin-top: .15rem !important; font-size: .95rem; }
+  .hero .meter { margin-top: .7rem; }
+  .cur-toggle.icon-btn { display: inline-flex; position: absolute; top: .3rem; right: .3rem; color: inherit; }
+  .hero:not(.open) :is(.hero-stats, .now-steps, .hero-file .entry-where, .hero-line .info-btn, [data-no-stop]) { display: none; }
+  .hero:not(.open) [data-current] > .meter.big { display: block; }     /* one bar for the whole file, the step in words */
+  .hero:not(.open) .hero-top > .hero-actions { display: none; }
+  .hero:not(.open)[data-state="held"] .hero-top > .hero-actions { display: flex; }        /* Continue stays in reach */
+  .hero:not(.open)[data-state="held"] [data-stop-form] { display: none; }
+  .hero-top > .hero-actions { flex: 1 1 100%; justify-content: stretch; margin-top: .9rem; }
+  .hero-actions button, .hero-actions a.button { flex: 1 1 auto; padding-inline: .8rem; }
+  /* steps: label and info on one line, the bar below */
+  .now-steps { display: flex; flex-direction: column; align-items: stretch; gap: .55rem; }
   .now-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .6rem; }
-  .now-step .meter { grid-column: 1 / -1; grid-row: 2; }
-  .cur-toggle { display: inline-flex; }
-  [data-current-panel].open .cur-toggle { position: absolute; top: .6rem; right: .6rem; }
-  [data-current-panel].open { position: relative; }
-  [data-current-panel].open:has([data-current]:not([hidden])) { position: sticky; }
+  .now-step .meter { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 
   /* Files: the open folders scrolled past, below the header */
   .crumb-bar:not([hidden]) { display: flex; align-items: center; gap: .1rem; position: fixed; z-index: 19; left: 0; right: 0; top: var(--header-h);

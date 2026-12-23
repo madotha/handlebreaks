@@ -1,0 +1,4 @@
+{#- One step of an encode in several steps; static/status.js (stepRow) makes the same markup -#}
+{% macro now_step(s) %}
+<div class="now-step {{ s.state }}"><span class="step-label">{{ s.label }}</span><span class="meter"><span style="width: {{ s.pct }}%"></span></span><span class="step-info">{% if s.state == 'done' %}done{% if s.took %} · {{ s.took }}{% endif %}{% elif s.state == 'active' %}{{ '%.0f' % s.pct }} %{% if s.eta %} · {{ s.eta|eta }} left{% endif %}{% else %}next{% endif %}</span></div>
+{%- endmacro %}

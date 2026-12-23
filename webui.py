@@ -1065,7 +1065,7 @@ def encode_view(cur=False):
     held = bool(cur.get("held_since"))
     file = entry_parts(cur["key"])[1]
     info = [f"{eta_filter(cur['eta'])} left" if cur.get("eta") and not held else "",
-            f"{cur['fps']} fps" if cur.get("fps") and not held else ""]
+            f"{float(cur['fps']):.1f} fps" if cur.get("fps") and not held else ""]
     info = " · ".join(i for i in info if i) or ("Goes on with Continue" if held else "Starting")
     label = f"{'Paused' if held else 'Encoding'} · {cur['i']} of {cur['n']}"
     return {"label": label, "file": file, "pct": pct, "pct_text": f"{pct:.0f} %", "info": info, "held": held,
@@ -2505,6 +2505,15 @@ def safe_next(default):
     return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else default)
 
 
+def answer(msg, kind, default):
+    """The answer to a button of the Status page: with json=1 {"ok", "kind", "message"} for its
+    script, otherwise the message on the page shown again (next, or default)."""
+    if request.form.get("json"):
+        return {"ok": kind != "error", "kind": kind, "message": msg}, 409 if kind == "error" else 200
+    flash(msg, kind)
+    return safe_next(default)
+
+
 def select_files(keys, folders, filters, statuses=None):
     """The files of a selection (web UI and API): keys as given (known ones only) plus every file
     of the folders that matches the filters (and, if given, one of the statuses), in the order of
@@ -2572,6 +2581,7 @@ def queue():
 
 
 QUEUE_PAGE = 100                                # queue entries per page on the Status page
+QUEUE_RELOAD_MAX = 2000                         # rows a live update brings at most (when several pages are open)
 
 
 def replace_info(rows):
@@ -2602,10 +2612,11 @@ _RES_SORT = ("Resolution", lambda i: (i["width"] or 0) * (i["height"] or 0))
 VIEW_SORT = {
     "queue": {
         "file":   ("File", lambda i: natural(enc.short(i["key"]))),
+        "preset": ("Preset", lambda i: (presets.name_of(i["preset"]) if i["preset"] else share_preset(i["key"])["name"]).lower()),
         "codec":  _CODEC_SORT,
         "resolution": _RES_SORT,
         "bitrate": ("Bitrate", lambda i: i["bitrate"] or -1),
-        "preset": ("Preset", lambda i: (presets.name_of(i["preset"]) if i["preset"] else "").lower()),
+        "size":   ("Size", lambda i: i["size"] or -1),
         "state":  ("State", lambda i: list(enc.QUEUE_STATES).index(i["state"]) if i["state"] in enc.QUEUE_STATES else 99),
     },
     "review": {
@@ -2626,15 +2637,15 @@ VIEW_SORT = {
         "bitrate": ("Bitrate", lambda i: i["bitrate"] or -1),
     },
     "history": {
-        "at":     ("Time", lambda i: i["at"]),
-        "status": ("Result", lambda i: i["status"]),
         "file":   ("File", lambda i: natural(enc.short(i["key"]))),
+        "status": ("Result", lambda i: i["status"]),
         "codec":  _CODEC_SORT,
         "resolution": _RES_SORT,
         "bitrate": ("Bitrate", lambda i: i["bitrate"] or -1),
+        "at":     ("Finished", lambda i: i["at"]),
     },
 }
-HIDDEN_DEFAULT = {"history": {"codec", "resolution"}}    # columns hidden until the user shows them (Columns menu)
+HIDDEN_DEFAULT = {"history": {"resolution"}}    # columns hidden until the user shows them (Columns menu)
 HISTORY_RESULTS = ("OK", "FAIL", "STOPPED", "MISSING", "EXISTS", "REPLACED", "RENAMED")
 
 
@@ -2691,21 +2702,21 @@ def encode_bitrate(size, duration):
 INFO_FIELDS = ("bitrate", "duration", "video_codec", "width", "height")
 
 
-def file_info(keys):
+def file_info(keys, fields=INFO_FIELDS):
     """{key: {bitrate, duration, video_codec, width, height}} from the last scan."""
     keys, found = list(dict.fromkeys(k for k in keys if k)), {}
     with closing(db()) as con:
         for i in range(0, len(keys), 900):          # SQLite's limit of parameters per query
             part = keys[i:i + 900]
-            found.update((r[0], dict(zip(INFO_FIELDS, r[1:]))) for r in con.execute(
-                f"SELECT key, {', '.join(INFO_FIELDS)} FROM files WHERE key IN ({', '.join('?' * len(part))})", part))
+            found.update((r[0], dict(zip(fields, r[1:]))) for r in con.execute(
+                f"SELECT key, {', '.join(fields)} FROM files WHERE key IN ({', '.join('?' * len(part))})", part))
     return found
 
 
-def add_info(rows, key_of=lambda r: r["key"]):
+def add_info(rows, key_of=lambda r: r["key"], fields=INFO_FIELDS):
     """Copy the scan data (bitrate, codec, resolution …) of each row's file into the row."""
-    info = file_info([key_of(r) for r in rows])
-    empty = dict.fromkeys(INFO_FIELDS)
+    info = file_info([key_of(r) for r in rows], fields)
+    empty = dict.fromkeys(fields)
     for r in rows:
         r.update(info.get(key_of(r)) or empty)
     return rows
@@ -2748,6 +2759,38 @@ def entry_parts(key, kept=False):
     return (f"{share} › {parts[1]}" if len(parts) > 2 else share), parts[-1]
 
 
+def kept_where(row):
+    """The folder of a kept original, with its share if the replace job is on record."""
+    share = row["orig_key"].split("/", 1)[0]
+    parts = [enc.SHARE_NAMES.get(share, share)] if share else []
+    return " › ".join(parts + row["key"].split("/")[:-1])
+
+
+def current_view(cur, items):
+    """enc.current_progress() for the Status page's big block (template and live updates), or None:
+    plus folder and file name, percentage with one digit, "starting" (HandBrake hasn't reported
+    progress yet), the preset it is encoded with (preset_note: where it comes from, if nobody chose
+    it) and the original's scan data as one line (source). items = enc.queue_items()."""
+    if not cur:
+        return None
+    where, file = entry_parts(cur["key"])
+    pct, fps = f"{float(cur['pct'] or 0):.1f}", f"{float(cur['fps']):.1f}" if cur["fps"] else None
+    chosen = next((i["preset"] for i in items if i["state"] == "encoding"), "")
+    default = share_preset(cur["key"])
+    r = file_info([cur["key"]], (*INFO_FIELDS, "size")).get(cur["key"]) or {}
+    source = [codec_name(r["video_codec"]) if r.get("video_codec") else "", res_label(r.get("width"), r.get("height")) or "",
+              fmt_bitrate(r["bitrate"]) if r.get("bitrate") else "", fmt_size(r["size"]) if r.get("size") else ""]
+    return dict(cur, short=enc.short(cur["key"]), where=where, file=file, pct=pct, fps=fps, starting=cur["pct"] is None,
+                preset=presets.name_of(chosen) if chosen else default["name"],
+                preset_note="" if chosen else "share's preset" if default["source"] == "share" else "default preset",
+                source=" · ".join(p.replace(" ", "\u00a0") for p in source if p))
+
+
+def queue_revision(items):
+    """Changes whenever the Queue tab's list does (also when another browser moved an entry)."""
+    return format(hash(tuple((i["key"], i["state"], i["run"], i["preset"]) for i in items)) & 0xffffffff, "x")
+
+
 def kept_short(rel):
     parts = rel.split("/")
     return f"{parts[-2]} › {parts[-1]}" if len(parts) > 1 else rel
@@ -2785,6 +2828,34 @@ def review_summary(rows):
     return text
 
 
+def list_summary(view, rows, counts, filtered):
+    """The line above a Status list: what is in it (all matching rows, not only the page shown)."""
+    n = len(rows)
+    if view == "review":
+        return review_summary(rows)
+    if view == "originals":
+        text = f"{n:,} original{'' if n == 1 else 's'} kept, {fmt_size(sum(r['size'] for r in rows))} in total"
+        saved = kept_saved(rows)
+        if saved:
+            text += (f"; replacing them saved {fmt_size(saved[0])}" if saved[0] >= 0 else
+                     f"; their replacements are {fmt_size(-saved[0])} larger")
+            if saved[1] < n:
+                text += f" (recorded for {saved[1]:,} of them)"
+        return text + "."
+    if filtered or not n:
+        return f"{n:,} of {counts[view]:,} entries" if counts[view] else ""
+    if view == "history":
+        return f"{n:,} entr{'y' if n == 1 else 'ies'}"
+    waiting = [r for r in rows if r["state"] == "waiting"]
+    later = sum(1 for r in waiting if r["next_run"])
+    parts = [f"{len(rows) - len(waiting)} encoding" if len(rows) > len(waiting) else ""]
+    if later and len(waiting) > later:
+        parts += [f"{len(waiting) - later:,} waiting in this run", f"{later:,} in the next run"]
+    else:
+        parts += [f"{later:,} in the next run" if later else f"{len(waiting):,} waiting" if waiting else ""]
+    return " · ".join(p for p in parts if p)
+
+
 def queue_rows(view, state):
     """All rows of a tab (before sorting and paging) and the counts shown in the tabs."""
     items = enc.queue_items()
@@ -2811,7 +2882,7 @@ def queue_rows(view, state):
         return kept, counts
     if view == "history":
         return history_bitrates(history), counts
-    return add_info([i for i in active if not state or i["state"] == state]), counts
+    return add_info([i for i in active if not state or i["state"] == state], fields=(*INFO_FIELDS, "size")), counts
 
 
 def matches(key, q):
@@ -2828,9 +2899,10 @@ def tab_rows(view, state="", q=""):
     return shown, counts
 
 
-def queue_view(view="queue", state="", offset=0, sort=None, q=""):
-    """One tab of the Status page: counts for the tab labels and one page of rows
-    (optionally only one state or result, only entries matching the search q, optionally sorted)."""
+def queue_view(view="queue", state="", offset=0, sort=None, q="", limit=QUEUE_PAGE):
+    """One tab of the Status page: counts for the tab labels and one page of rows (limit: more
+    than a page when the page reloads a list with several pages open), optionally only one state
+    or result, only entries matching the search q, sorted."""
     sort = sort or {}
     fields = VIEW_SORT[view]
     shown, counts = tab_rows(view, state, q)
@@ -2842,7 +2914,7 @@ def queue_view(view="queue", state="", offset=0, sort=None, q=""):
         first = next((i for i in shown if i["next_run"] and i["state"] == "waiting"), None)
         if first:
             first["first_next"] = True
-    page = shown[offset:offset + QUEUE_PAGE]
+    page = shown[offset:offset + limit]
     names = {}
     rows = []
     for item in page:
@@ -2850,15 +2922,22 @@ def queue_view(view="queue", state="", offset=0, sort=None, q=""):
         if pid and pid not in names:
             names[pid] = presets.name_of(pid)
         where, file = entry_parts(item["key"], kept=view == "originals")
+        if view == "originals":
+            where = kept_where(item)
         rows.append(dict(item, short=kept_short(item["key"]) if view == "originals" else enc.short(item["key"]),
                          where=where, file=file, preset_name=names.get(pid, "")))
     if view == "review":
         replace_info(rows)
     elif view == "history":
         history_encodes(rows)
+        latest = {}                             # Replace… only on a file's latest result
+        for r in rows:
+            if r["at"] >= latest.get(r["key"], ""):
+                latest[r["key"]] = r["at"]
+        replace_info([r for r in rows if r["status"] == "OK" and r["at"] == latest[r["key"]]])
     elif view == "originals":
         kept_info(rows)
-    nxt = offset + QUEUE_PAGE
+    nxt = offset + limit
     return {"rows": rows, "counts": counts, "shown_total": len(shown), "view": view,
             "more_url": url_for("status_queue", view=view, state=state, q=q or None, offset=nxt, **sort)
                         if nxt < len(shown) else None, "q": q, "hidden_default": HIDDEN_DEFAULT.get(view, set()),
@@ -2867,9 +2946,7 @@ def queue_view(view="queue", state="", offset=0, sort=None, q=""):
                            for f in fields},
             "fields": {f: v[0] for f, v in fields.items()},
             "keep_days": enc.history_keep_days(), "history_results": HISTORY_RESULTS,
-            "kept_total": sum(i["size"] for i in shown) if view == "originals" else 0,
-            "kept_saved": kept_saved(shown) if view == "originals" else None,
-            "review_summary": review_summary(shown) if view == "review" else "",
+            "summary": list_summary(view, shown, counts, bool(state or q.strip())),
             "kept_auto_days": enc.keep_originals_days(),
             "kept_blocked": view == "originals" and any(r["warn"] in enc.KEPT_BLOCKED for r in rows)}
 
@@ -2882,8 +2959,7 @@ def live_status():
     stop = enc.stop_requested()
     held = enc.settle_pause({i["key"] for i in items if i["state"] in ("waiting", "encoding")})
     return {
-        "current": dict(cur, short=enc.short(cur["key"]), where=entry_parts(cur["key"])[0],
-                        file=entry_parts(cur["key"])[1]) if cur else None,
+        "current": current_view(cur, items),
         "stopping": stop[0] if stop and cur and stop[1] == cur["key"] else None,
         "paused": held is not None,
         "paused_held": held or 0,
@@ -2893,6 +2969,9 @@ def live_status():
                    "queue": states["encoding"] + states["waiting"],
                    "review": len(awaiting_review()), "history": len(enc.history_entries()),
                    "originals": len(kept_list())},
+        "queue_rev": queue_revision(items),
+        "worker_wait": render_template("_worker_wait.html"),    # "" also while the "Not reachable" banner says it
+        "waits": bool(enc.worker_wait()),
         "side": encode_view(cur),
         "scan": scan_view(),
         "scan_result": None if SCAN["running"] else {"summary": SCAN["summary"], "error": SCAN["error"]},
@@ -3209,13 +3288,13 @@ def status():
     state = request.args.get("state", "")
     cur = enc.current_progress()
     stop = enc.stop_requested()
-    return render_template("status.html", cur=cur, paused=enc.settle_pause(), can_stop=enc.worker_can_stop(),
+    return render_template("status.html", cur=current_view(cur, enc.queue_items()), waits=bool(enc.worker_wait()), paused=enc.settle_pause(), can_stop=enc.worker_can_stop(),
                            can_hold=enc.worker_can_hold(),
                            stopping=stop[0] if stop and cur and stop[1] == cur["key"] else None,
                            q=queue_view(view, state, sort=sort_state(request.args, f"queue:{view}", VIEW_SORT[view]),
                                         q=request.args.get("q", "")),
                            views=VIEWS, auto_interval=scan_interval(cfg), preset_list=preset_choices(),
-                           auto_next=next_auto_scan(cfg), short=enc.short, entry_parts=entry_parts,
+                           auto_next=next_auto_scan(cfg), short=enc.short,
                            last_scan=enc.last_scan())
 
 
@@ -3226,16 +3305,16 @@ def status_live():
 
 @app.route("/status/queue")
 def status_queue():
-    """One page of rows of a tab (for "Show more", the filter and refreshing)."""
+    """One page of rows of a tab (for "Show more", the filter and refreshing; limit = as many rows as are open)."""
     view = status_view(request.args)
     state = request.args.get("state", "")
-    offset = max(int(request.args.get("offset", 0) or 0), 0)
-    data = queue_view(view, state, offset, sort_args(request.args, VIEW_SORT[view]), request.args.get("q", ""))
+    offset = max(request.args.get("offset", 0, type=int), 0)
+    limit = min(max(request.args.get("limit", QUEUE_PAGE, type=int), QUEUE_PAGE), QUEUE_RELOAD_MAX)
+    data = queue_view(view, state, offset, sort_args(request.args, VIEW_SORT[view]), request.args.get("q", ""), limit)
     resp = app.make_response(render_template("_queue_rows.html", **data))
     resp.headers["X-Next"] = data["more_url"] or ""
     resp.headers["X-Shown-Total"] = str(data["shown_total"])
-    if view == "review":
-        resp.headers["X-Summary"] = data["review_summary"]
+    resp.headers["X-Summary"] = urllib.parse.quote(data["summary"])
     return resp
 
 
@@ -3253,15 +3332,15 @@ def status_keys():
 
 @app.route("/queue/remove", methods=["POST"])
 def queue_remove():
-    """Remove waiting entries from the queue: the selected ones, or with all=1 every one."""
+    """Remove waiting entries from the queue: the selected ones, or with all=1 every one.
+    With json=1 the answer is JSON, like for the other buttons of the page (answer())."""
     keys = None if request.form.get("all") else request.form.getlist("key")
     if keys == []:
-        flash("No entries selected.", "error")
-    else:
-        removed = enc.remove_queued(keys)
-        flash(f"{len(removed):,} entr{'y' if len(removed) == 1 else 'ies'} removed from the queue."
-              if removed else "Nothing removed: the entries aren't waiting any more.", "ok" if removed else "error")
-    return safe_next(url_for("status"))
+        return answer("No entries selected.", "error", url_for("status"))
+    removed = enc.remove_queued(keys)
+    return answer(f"{len(removed):,} entr{'y' if len(removed) == 1 else 'ies'} removed from the queue."
+                  if removed else "Nothing removed: the entries aren't waiting any more.", "ok" if removed else "error",
+                  url_for("status"))
 
 
 @app.route("/queue/move", methods=["POST"])
@@ -3281,10 +3360,7 @@ def queue_move():
         n = enc.reorder_queued(enc.moved_order(waiting, op, moved, request.form.get("target", "")))
         ok, msg = True, (f"{len(set(moved)):,} entr{'y' if len(set(moved)) == 1 else 'ies'} moved." if n
                          else "Already in that place.")
-    if request.form.get("json"):
-        return {"ok": ok, "message": msg}, 200 if ok else 409
-    flash(msg, "ok" if ok else "error")
-    return safe_next(url_for("status"))
+    return answer(msg, "ok" if ok else "error", url_for("status"))
 
 
 @app.route("/status/dismiss", methods=["POST"])
@@ -3309,12 +3385,11 @@ def status_dismiss():
         else:
             keys = request.form.getlist("key")
         if not keys:
-            flash("No entries selected.", "error")
-            return safe_next(url_for("status", view=view))
+            return answer("No entries selected.", "error", url_for("status", view=view))
         enc.dismiss(keys)
         n = len(set(keys))
-    flash(f"{n:,} entr{'y' if n == 1 else 'ies'} hidden." if n else "Nothing to hide.", "ok" if n else "error")
-    return safe_next(url_for("status", view=view))
+    return answer(f"{n:,} entr{'y' if n == 1 else 'ies'} hidden." if n else "Nothing to hide.", "ok" if n else "error",
+                  url_for("status", view=view))
 
 
 @app.route("/originals/delete", methods=["POST"])
@@ -3330,8 +3405,7 @@ def originals_delete():
     else:
         keys = set(request.form.getlist("key"))
         if not keys:
-            flash("No entries selected.", "error")
-            return safe_next(url_for("status", view="originals"))
+            return answer("No entries selected.", "error", url_for("status", view="originals"))
         ok, held = enc.split_kept([o for o in enc.kept_originals() if o["key"] in keys],
                                   force=request.form.get("force") == "1")
         count, freed = enc.delete_kept([o["key"] for o in ok])
@@ -3344,8 +3418,7 @@ def originals_delete():
                 "is missing\".")
     elif not count:
         msg = "Nothing deleted: no matching originals found."
-    flash(msg, "ok" if count and not held else "warn" if count or held else "error")
-    return safe_next(url_for("status", view="originals"))
+    return answer(msg, "ok" if count and not held else "warn" if count or held else "error", url_for("status", view="originals"))
 
 
 @app.route("/queue/again", methods=["POST"])
@@ -3353,14 +3426,12 @@ def queue_again():
     """Queue files whose last encode failed or was stopped again, with the preset they had."""
     keys = request.form.getlist("key")
     if not keys:
-        flash("No entries selected.", "error")
-    else:
-        queued, left = enc.requeue(keys)
-        msg = f"{len(queued):,} file(s) queued again." if queued else "Nothing queued."
-        if left:
-            msg += f" {left:,} not queued (only failed or stopped files that are still in the library and not queued yet)."
-        flash(msg, "ok" if queued else "error")
-    return safe_next(url_for("status", view="history"))
+        return answer("No entries selected.", "error", url_for("status", view="history"))
+    queued, left = enc.requeue(keys)
+    msg = f"{len(queued):,} file(s) queued again." if queued else "Nothing queued."
+    if left:
+        msg += f" {left:,} not queued (only failed or stopped files that are still in the library and not queued yet)."
+    return answer(msg, "ok" if queued else "error", url_for("status", view="history"))
 
 
 @app.route("/encode/stop", methods=["POST"])
@@ -3369,11 +3440,9 @@ def encode_stop():
     mode, key = request.form.get("mode", ""), request.form.get("key", "")
     problem = enc.request_stop(mode, key)
     if problem:
-        flash(f"Nothing stopped: {problem}", "error")
-    else:
-        flash(f"Stopping {enc.short(key)} …" + (" The rest of the queue will be paused." if mode == "all" else
-              " The worker goes on with the next file.") + " This takes a few seconds.", "ok")
-    return redirect(url_for("status"))
+        return answer(f"Nothing stopped: {problem}", "error", url_for("status"))
+    return answer(f"Stopping {enc.short(key)} …" + (" The rest of the queue will be paused." if mode == "all" else
+                  " The worker goes on with the next file.") + " This takes a few seconds.", "ok", url_for("status"))
 
 
 @app.route("/encode/hold", methods=["POST"])
@@ -3392,15 +3461,13 @@ def encode_hold():
 @app.route("/encode/resume", methods=["POST"])
 def encode_resume():
     enc.resume_queue()
-    flash("Queue resumed. The worker starts within a minute.", "ok")
-    return redirect(url_for("status"))
+    return answer("Queue resumed. The worker starts within a minute.", "ok", url_for("status"))
 
 
 @app.route("/results/clear", methods=["POST"])
 def results_clear():
     n = enc.clear_results()
-    flash(f"History data deleted ({n:,} result(s)).", "ok")
-    return safe_next(url_for("status", view="history"))
+    return answer(f"History data deleted ({n:,} result(s)).", "ok", url_for("status", view="history"))
 
 
 @app.route("/scan", methods=["POST"])

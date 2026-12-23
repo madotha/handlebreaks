@@ -247,7 +247,7 @@
     busy = true;
     try {
       const after = seen();
-      const r = await fetch(after === null ? url : `${url}?after=${after}`, { headers: { Accept: "application/json" } });
+      const r = await window.pollFetch(after === null ? url : `${url}?after=${after}`, { headers: { Accept: "application/json" } });
       if (!r.ok) return;
       const data = await r.json();
       if (data.nav) navState(data.nav);

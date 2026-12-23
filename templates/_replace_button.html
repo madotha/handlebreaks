@@ -1,7 +1,7 @@
 {# Replace… and Delete encode… for a successfully encoded file r (Status page), or a "Replaced" note. #}
 {% from "_icons.html" import icon %}
 {% if r.replacing %}<span class="muted small" title="{{ 'Waiting for the worker; it can be cancelled until the worker starts moving the files' if r.replace_id else 'The worker is moving the files; the list updates when it is done' }}">Replacing…</span>
-  {%- if r.replace_id %} <form class="inline-form" method="post" action="{{ url_for('replace_cancel') }}">
+  {%- if r.replace_id %} <form class="inline-form" method="post" data-json action="{{ url_for('replace_cancel') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ r.replace_id }}">
     <input type="hidden" name="next" value="{{ url_for('status', view='review') }}">
     <button class="icon-btn" aria-label="Cancel the replace" data-tip="Cancel the replace (nothing has been moved yet)">{{ icon('close') }}</button></form>{% endif %}

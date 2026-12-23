@@ -6,7 +6,7 @@
   const native = HTMLElement.prototype.hasOwnProperty("popover");
 
   function place(pop) {
-    const btn = document.querySelector(`[data-info-btn][popovertarget="${pop.id}"]`);
+    const btn = pop.openedBy || document.querySelector(`[data-info-btn][popovertarget="${pop.id}"]`);   // openedBy: a menu shared by several buttons
     pop.style.removeProperty("top");
     pop.style.removeProperty("left");
     if (!btn || phone.matches) return;
