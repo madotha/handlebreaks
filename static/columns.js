@@ -241,9 +241,12 @@
     details.addEventListener("toggle", () => {            // another menu of the same table may have changed it
       if (details.open) panel.querySelectorAll("input").forEach((box, i) => { box.checked = !g.hidden.has(Object.keys(g.labels)[i]); });
     });
-    document.addEventListener("click", (e) => { if (details.open && !details.contains(e.target)) details.open = false; });
     details.addEventListener("keydown", (e) => { if (e.key === "Escape" && details.open) { details.open = false; summary.focus(); } });
   }
+
+  document.addEventListener("click", (e) => {      // one listener for all menus: they come and go with the Status tabs
+    document.querySelectorAll(".col-menu[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
 
   // Handles work by event delegation, so tables loaded later need no listeners of their own
   const handleAt = (e) => e.target.closest && e.target.closest(".col-resize");
