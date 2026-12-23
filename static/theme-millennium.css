@@ -123,6 +123,8 @@
   /* ─── Fields: thin blue-grey frame; green ticks and dots ─── */
   & input::before { content: none !important; }
   & input, & select, & textarea { border: 1px solid var(--field-line); border-radius: 0; background-color: #fff; color: #000; }
+  & input[type=file] { border: 0; background: none; }
+  & input[type=file]::file-selector-button { border-color: #003c74; border-radius: 3px; background: var(--xp-btn); font-weight: 400; }
   & input:focus, & select:focus, & textarea:focus { border-color: var(--field-line); box-shadow: none; outline: 1px dotted #000; outline-offset: 1px; }
   & input:disabled, & select:disabled, & textarea:disabled { background-color: #f5f4ea; color: #aca899; border-color: #c9c7ba; }
   & select { background-color: #fff;
@@ -152,18 +154,18 @@
 
   /* ─── Surfaces: panels with a blue task-pane header (wide screens), cards and boxes ─── */
   & .panel { border: 1px solid #b9b7a6; background: #fff; box-shadow: var(--shadow); }
-  & .fun-fact { background: #fff; border-color: #b9b7a6; border-left: 3px solid var(--sel); }
+  & .fun-fact { background: #fff; border-color: #b9b7a6; }
   & .card { background: linear-gradient(180deg, #fff, #f6f5ee); border: 1px solid #b9b7a6; }
   & .card .label, & th, & .fun-fact-label, & .side-group, & .col-menu-title, & .range-head, & .fp-group legend { text-transform: none; letter-spacing: 0; }
   & .card .label, & .fun-fact-label, & .side-group { color: var(--pane); font-weight: 700; }
   & fieldset { border: 1px solid #d0d0bf; border-radius: 4px; }
   & .de-then { border: 0; }
   & legend { color: var(--pane); }
-  & .segmented, & .swatches, & .theme-picker, & .fp-group { border: 0; border-radius: 0; }
+  & .fp-group { border: 0; border-radius: 0; }
   & .badge, & .codec, & .status, & .result, & .qstate, & .tab-count, & .filter-chip { border-radius: 3px; }
   & .sort-chip { border-radius: 3px; border-color: #003c74; background: var(--xp-btn); }
   & .sort-chip.active { background: var(--xp-btn-down); color: #000; border-color: #003c74; font-weight: 700; }
-  & .rp, & .track, & .share-card, & .settings-save { background: #fff; border-color: #b9b7a6; }
+  & .rp, & .track, & .share-card { background: #fff; border-color: #b9b7a6; }
   /* Progress: green blocks in a rounded well */
   & .meter, & .meter.big { height: 14px; padding: 2px; background: #fff; border: 1px solid #686868; border-radius: 3px; }
   & .meter > span, & .meter > span.viz-good, & .now-step.done .meter > span { border-radius: 0; background: var(--xp-progress); }
@@ -220,10 +222,14 @@
   & .seg { gap: 4px; padding: 0; border-radius: 0; background: none; }
   & .seg span { min-height: var(--control-h); border: 1px solid #003c74; border-radius: 3px; background: var(--xp-btn); color: #000; font-weight: 400; }
   & .seg input:checked + span { background: #fff; color: #000; font-weight: 700; box-shadow: inset 0 0 0 2px #f8a900; }
-  & .mod-dot { background: #f39c12; }
-  & .theme-card { background: #fff; border-color: #b9b7a6; }
-  & .theme-card:has(input:checked) { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel); }
-  & form.dirty .settings-save { border-color: var(--sel); }
+  & .tp-frame { border-radius: 4px; }
+  & .theme-card input:checked ~ .tp-frame { box-shadow: inset 0 0 0 3px var(--sel); }
+  & .save-bar.dirty { border-color: var(--frame); border-radius: 6px; }
+  /* Preset editor: tips like the yellow tooltips, plain section titles */
+  & .tip-text { border: 1px solid #000; border-radius: 3px; background: #ffffe1; color: #000; }
+  & .chg-dot, & .ed-field.changed > :is(.label-line, .check-line)::after { background: #f39c12; box-shadow: inset 0 0 0 1px #8a5200; }
+  & .tab-panel h3.field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
+  & .side { border-color: #b9b7a6; background: #fff; }
 
   /* ─── Files: a tree with blue plus/minus boxes, the shown folder selected ─── */
   & .folder-pane, & .folder-view, & .filter-panel { background: #fff; border: 1px solid #b9b7a6; border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -275,26 +281,24 @@
 
   /* ─── Stats: glossy bars ─── */
   & .hbar-fill .bar-seg { background-image: linear-gradient(180deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, .08) 50%, rgba(0, 0, 0, .12));
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
   & .col-fill .bar-seg { background-image: linear-gradient(90deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, .08) 50%, rgba(0, 0, 0, .12));
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
-  & .hbar-fill .bar-seg:last-child { border-radius: 0 3px 3px 0; }
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
   & .col-fill .bar-seg:first-child { border-radius: 3px 3px 0 0; }
-  & .col-plot { background: linear-gradient(180deg, #fff, #f7f7f2); }
-  & .swatch { border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  & .col-plot { padding-inline: 6px; background: linear-gradient(180deg, #fff, #f7f7f2); }
+  & .col-labels { padding-inline: 6px; }
+  & .legend .key { border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
 
   /* ─── Sign-in and offline pages: a window in the middle ─── */
-  & .auth-page, & .offline-page { min-height: 0; margin: 12vh auto 2rem; padding: 1.5rem 1.75rem; background: var(--face);
-    border-radius: 8px 8px 0 0; box-shadow: inset 0 0 0 3px var(--frame), var(--shadow-pop); }
+  & .auth-card { border: 2px solid var(--frame); border-radius: 8px; background: #fff; }
 }
 
 /* Wide screens: a panel's first heading line becomes a blue task-pane header across its top */
 @media (min-width: 721px) {
   :where(:root[data-style="millennium"]) .panel > :is(h2, .head-line, .page-head, .panel-title):first-child {
-    margin: -1.1rem -1.25rem 1rem; padding: .5rem 1.25rem; border-radius: 5px 5px 0 0;
+    margin: calc(var(--py) * -1) calc(var(--px) * -1) 1rem; padding: .5rem var(--px); border-radius: 5px 5px 0 0;
     background: linear-gradient(90deg, #fff, #c6d3f7); color: var(--pane); }
   :where(:root[data-style="millennium"]) .panel > :is(.head-line, .page-head):first-child :is(h2, .panel-title) { color: var(--pane); }
-  :root[data-style="millennium"][data-density="compact"] .panel > :is(h2, .head-line, .page-head, .panel-title):first-child { margin: -.85rem -1rem .85rem; padding: .4rem 1rem; }
 }
 /* The rail: the title bar holds only the logo */
 @media (min-width: 721px) and (max-width: 1279px) {
@@ -336,7 +340,10 @@
     & .fr-list, & .files-level { margin-inline: 0; border: 1px solid #b9b7a6; background: #fff; }
     & .fr-row { padding-inline: .5rem; }
     & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */
-    & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
+    & .panel { --py: .95rem; --px: 1rem; }
+    & .side { background: none; border: 0; box-shadow: none; }
+    & .preset-list tr { padding-inline: .6rem; }
+    & .editor-tabs-bar { background: #fff; }
     & .view-tabs :is(a, button) { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
   }
 }

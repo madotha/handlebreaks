@@ -25,9 +25,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Replace panel: one button leaves out all files that can't be replaced (original gone, share not reachable, encode unreadable …) and takes them back in.
 - **Fix language tags…** uses the same panel: it opens at once, shows how many files have been read and which need no change, and fills in the corrected names meanwhile. Files can be left out, names edited and checked while typing, and the renames cancelled. A share that hangs or can't be reached doesn't hold up the others, and selections of more than 1,000 files can be read on with one button.
 - **Delete encode** opens a panel that lists the encodes with folder, preset and size, says which ones can't be deleted and why, and lets you leave out single files. Its button names what will happen and to how many encodes.
+- Preset editor: fields that aren't saved yet have a dot, and the bar at the bottom says how many changes there are and in which tabs, with **Discard**. Leaving the page with changes asks first. The arrow keys go through the tabs.
 - The bar with the progress of replaces also shows renames as such, with the number done, moving, waiting and failed, and a state per file.
 
 ### Changed
+- Settings: the list of pages is a card, settings stand in lines with the control beside the name, and the bar at the bottom says how many changes aren't saved. On phones it floats above the tab bar and only shows while there are changes.
+- Settings → Appearance: the chosen theme has a strong frame and a bold name, the chosen accent color a ring and its name. **Use the chosen theme in this browser only** is a checkbox: while it is ticked, a click on a theme changes only this browser at once.
+- Presets and the preset editor, the pages for signing in, for the code and for the setup, and the page shown without a connection have a new look in all three themes.
+- Stats: wider columns with the number on each, without an axis, and a darker orange for other codecs in light mode that is easier to see (also in the sidebar and the folder list).
 - Notifications have a new look in all three themes; **+N more** is below them, above **Clear all notifications**. Their time stands still while a panel covers them.
 - After deleting encodes, the files left out stay ticked. The message names the reason for everything that was left out.
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
@@ -41,6 +46,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - API: `POST /replace` makes the same checks as the panel before it starts anything, except whether ffprobe can read the encode: it now refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, a file with the new name is in the folder, or the encode was made from another file with the same name.
 
 ### Fixed
+- Preset editor: adding an audio track on a Mac chose an encoder HandBrakeCLI for macOS doesn't have, so the preset couldn't be saved.
+- Settings: **Reset to default** for a theme, accent color or other choice showed the wrong one until it was saved, and a theme had no such link at all.
+- Settings → Replace was wider than a phone's screen.
+- Preset editor: after a mistake in the JSON the text to correct was folded away.
 - Deleting an encode no longer removes one that is just replacing another file of the same name, or one that was encoded again after the list was shown.
 - A failed rename said "Not replaced" in its message.
 - The keyboard focus in the details of the replace progress got lost with every update.

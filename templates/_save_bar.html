@@ -1,0 +1,11 @@
+{# The bar with Save, Discard and what isn't saved yet (static/savebar.js), shared by the settings pages and the
+   preset editor. It may be anywhere on the page: form = the id of its form. On phones it floats above the tab
+   bar and only shows while there are changes. #}
+{% macro save_bar(form, note='') %}
+<div class="save-bar" data-save-bar="{{ form }}" hidden>
+  <button form="{{ form }}" data-save>Save</button>
+  <button type="button" class="secondary" data-discard hidden>Discard</button>
+  <p class="save-state" role="status"><span class="chg-dot" aria-hidden="true"></span><span data-save-state></span></p>
+  {% if note %}<span class="hint wide-only">{{ note }}</span>{% endif %}
+</div>
+{% endmacro %}

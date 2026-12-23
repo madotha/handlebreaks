@@ -846,7 +846,10 @@ def editor(preset, caps):
         tabs.append(("More", [("", more)]))
     track_fields = audio_track_schema(caps)
     tracks = [[_mark(_resolve(f, t.get(f["key"])), track_known) for f in track_fields] for t in (preset.get("AudioList") or [])]
-    template = [_mark(_resolve(f, DEFAULT_TRACK.get(f["key"])), track_known) for f in track_fields]
+    new = dict(DEFAULT_TRACK)                   # macOS has Apple's AAC encoder instead of av_aac
+    encoders = caps["audio_encoders"]
+    new["AudioEncoder"] = next((e for e in (new["AudioEncoder"], "ca_aac") if e in encoders), new["AudioEncoder"])
+    template = [_mark(_resolve(f, new.get(f["key"])), track_known) for f in track_fields]
     return tabs, tracks, template
 
 

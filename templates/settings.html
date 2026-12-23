@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_account.html" import theme_button with context %}
 {% from "_info.html" import info, info_button, info_panel %}
+{% from "_save_bar.html" import save_bar %}
 {% block title %}{{ 'Settings' if index else title ~ ' · Settings' }}{% endblock %}
 {% block page_title %}{% if index %}Settings{% else %}<span class="wide-only">Settings</span><span class="phone-only">{{ title }}</span>{% endif %}{% endblock %}
 {% if not index %}{% set back_url = url_for('settings_index') %}{% set back_label = 'Settings' %}{% endif %}
@@ -49,72 +50,61 @@
   {% endcall %}
 {% endmacro %}
 
-{# A small window in the look of a theme, for the theme picker (colors in static/style.css, .tp-*) #}
-{% macro theme_preview(name) %}
-  <span class="tp tp-{{ name }}" aria-hidden="true">
-    <span class="tp-title"><span class="tp-dot"></span><span class="tp-text">Handlebreaks</span><span class="tp-ctl"><i></i><i></i><i class="tp-x"></i></span></span>
-    <span class="tp-body">
-      <span class="tp-bars"><i style="--h:55%"></i><i class="tp-other" style="--h:80%"></i><i style="--h:40%"></i><i class="tp-other" style="--h:65%"></i><i style="--h:90%"></i></span>
-      <span class="tp-meter"><i></i></span>
-      <span class="tp-row"><span class="tp-input"></span><span class="tp-btn">OK</span></span>
-    </span>
-  </span>
-{% endmacro %}
+{# A small window in the look of a theme, for the theme picker (fixed colors in static/style.css, .tp-*) #}
+{% macro theme_preview(name) %}<span class="tp tp-{{ name }}" aria-hidden="true"><i></i></span>{% endmacro %}
 
-{# One setting: label with its ⓘ (details, config.env key, default), the control, a short hint, problems #}
+{# The choices of a setting side by side; long ones or more than three are a dropdown instead #}
+{% macro as_switch(s) %}{% if s.kind == 'choice' and s.choices|length <= 3 and s.choices|map(attribute=1)|map('length')|max <= 16 %}1{% endif %}{% endmacro %}
+
+{# One setting: label with its ⓘ (details, config.env key, default) and a short hint, the control beside it on
+   wide pages (.set-row; .set-stack: below), then what there is to say about it: reset, lock, problem, folder check #}
 {% macro field(s) %}
   {% set key = s.key %}{% set kind = s.kind %}{% set locked = key in env_overrides or key in locks %}{% set value = cfg.get(key, '') %}
-  {% set iid = uid('set') %}
-  <div class="field" data-field="{{ key }}" data-kind="{{ kind }}" {% if s.default is not none and not locked %}data-default="{{ s.default }}"{% endif %}{% if locked %} data-locked{% endif %}{% if s.modern_only %} data-modern-only{% endif %}>
-    {% if kind == 'bool' %}
-      <div class="check-line"><label class="check"><input type="checkbox" name="{{ key }}" value="1" {% if value == '1' %}checked{% endif %} {% if locked %}disabled{% endif %}>
-        <span>{{ s.label }}<span class="mod-dot" aria-hidden="true"></span></span></label>{{ info_button(iid, s.label) }}</div>{{ field_info(s, iid) }}
-    {% elif kind == 'event_groups' %}
-      {% set picked = value.split() %}
-      <fieldset class="check-list">
-        <legend>{{ s.label }}<span class="mod-dot" aria-hidden="true"></span>{{ info_button(iid, s.label) }}</legend>{{ field_info(s, iid) }}
-        {% for group, glabel in event_groups.items() %}
-          <label class="check"><input type="checkbox" name="{{ key }}" value="{{ group }}" {% if group in picked %}checked{% endif %}> {{ glabel }}</label>
-        {% endfor %}
-      </fieldset>
-    {% elif kind == 'style' %}
-      <fieldset class="theme-picker">
-        <legend>{{ s.label }}<span class="mod-dot" aria-hidden="true"></span>{{ info_button(iid, s.label) }}</legend>{{ field_info(s, iid) }}
-        <span class="theme-cards">{% for v, l in s.choices %}
-          <label class="theme-card"><input type="radio" name="{{ key }}" value="{{ v }}" {% if (value or s.default) == v %}checked{% endif %} {% if locked %}disabled{% endif %}>
-            {% if v == 'modern' %}<span class="tp-pair">{{ theme_preview('modern') }}{{ theme_preview('modern-dark') }}</span>{% else %}{{ theme_preview(v) }}{% endif %}
-            <span class="tp-name">{{ l }}</span>
-            <span class="tp-desc">{{ {'modern': 'Light and dark, your accent color', 'retro': 'Inspired by Windows ME', 'millennium': 'Inspired by Windows XP'}.get(v, '') }}</span>
-          </label>
-        {% endfor %}</span>
-      </fieldset>
-      <p class="theme-device"><button type="button" class="link-btn" data-style-device-set>Use the chosen theme in this browser only</button></p>
-      <p class="flash info" data-style-device hidden>This browser uses its own theme (<span></span>).
-        <button type="button" class="link-btn" data-style-follow>Follow this setting</button></p>
-    {% elif kind == 'accent' %}
-      <fieldset class="swatches">
-        <legend>{{ s.label }}<span class="mod-dot" aria-hidden="true"></span>{{ info_button(iid, s.label) }}</legend>{{ field_info(s, iid) }}
+  {% set iid = uid('set') %}{% set switch = as_switch(s) %}
+  {% set group = switch or kind in ('style', 'accent', 'event_groups') %}
+  {% set attrs %}{% if s.hint %} aria-describedby="{{ iid }}-h"{% endif %}{% if locked %} disabled{% endif %}{% endset %}
+  <div class="field set {{ 'set-stack' if kind in ('style', 'event_groups', 'paths', 'bool') else 'set-row' }}{{ ' set-wide' if kind in ('text', 'secret') }}" data-field="{{ key }}" data-kind="{{ kind }}"
+       {%- if group %} role="{{ 'group' if kind == 'event_groups' else 'radiogroup' }}" aria-labelledby="{{ iid }}-l"{% endif %}
+       {%- if s.default is not none and not locked %} data-default="{{ s.default }}"{% endif %}{% if locked %} data-locked{% endif %}{% if s.modern_only %} data-modern-only{% endif %}>
+    <div class="set-head">
+      <div class="head-line">
+        {% if kind == 'bool' %}<label class="check"><input type="checkbox" name="{{ key }}" value="1" {% if value == '1' %}checked{% endif %}{{ attrs }}> <span>{{ s.label }}</span></label>
+        {% elif group %}<span class="field-label" id="{{ iid }}-l">{{ s.label }}</span>
+        {% else %}<label for="{{ key }}">{{ s.label }}</label>{% endif %}
+        <span class="mod-dot" role="img" aria-label="not the default" data-tip="Not the default"></span>{{ info_button(iid, s.label) }}
+      </div>
+      {{ field_info(s, iid) }}
+      {% if s.hint %}<p class="hint" id="{{ iid }}-h">{{ s.hint }}</p>{% endif %}
+    </div>
+    {% if kind != 'bool' %}
+    <div class="set-control">
+      {% if kind == 'event_groups' %}
+        {% set picked = value.split() %}
+        <div class="check-list check-cols">
+          {% for group_id, glabel in event_groups.items() %}<label class="check"><input type="checkbox" name="{{ key }}" value="{{ group_id }}" {% if group_id in picked %}checked{% endif %}> {{ glabel }}</label>{% endfor %}
+        </div>
+      {% elif kind == 'style' %}
+        <div class="theme-cards" data-setting="{{ value or s.default }}">{% for v, l in s.choices %}
+          <label class="theme-card"><input type="radio" name="{{ key }}" value="{{ v }}" {% if (value or s.default) == v %}checked{% endif %}{{ attrs }}>
+            <span class="tp-frame">{{ theme_preview(v) }}{% if v == 'modern' %}{{ theme_preview('modern-dark') }}{% endif %}</span>
+            <span class="tp-name">{{ l }}</span></label>
+        {% endfor %}</div>
+      {% elif kind == 'accent' %}
         <span class="swatch-row">{% for v, l in s.choices %}
-          <label class="swatch swatch-{{ v }}"><input type="radio" name="{{ key }}" value="{{ v }}" {% if (value or s.default) == v %}checked{% endif %}><span class="swatch-dot" aria-hidden="true"></span>{{ l }}</label>
-        {% endfor %}</span>
-      </fieldset>
-    {% elif kind == 'choice' and s.choices|length <= 3 %}
-      <fieldset class="segmented">
-        <legend>{{ s.label }}<span class="mod-dot" aria-hidden="true"></span>{{ info_button(iid, s.label) }}</legend>{{ field_info(s, iid) }}
-        <span class="seg">{% for v, l in s.choices %}<label><input type="radio" name="{{ key }}" value="{{ v }}" {% if (value or s.default) == v %}checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</span>
-      </fieldset>
-    {% else %}
-      <div class="head-line"><label for="{{ key }}">{{ s.label }}<span class="mod-dot" aria-hidden="true"></span></label>{{ info_button(iid, s.label) }}</div>{{ field_info(s, iid) }}
-      {% if kind == 'preset' %}
-        <select id="{{ key }}" name="{{ key }}" {% if locked %}disabled{% endif %}>
+          <label class="swatch swatch-{{ v }}" data-tip="{{ l }}"><input type="radio" name="{{ key }}" value="{{ v }}" aria-label="{{ l }}" {% if (value or s.default) == v %}checked{% endif %}><span class="swatch-dot" aria-hidden="true"></span></label>
+        {% endfor %}<span class="swatch-name" data-accent-name aria-hidden="true">{{ dict(s.choices).get(value or s.default) }}</span></span>
+      {% elif switch %}
+        <span class="seg">{% for v, l in s.choices %}<label><input type="radio" name="{{ key }}" value="{{ v }}" {% if (value or s.default) == v %}checked{% endif %}{{ attrs }}><span>{{ l }}</span></label>{% endfor %}</span>
+      {% elif kind == 'preset' %}
+        <select id="{{ key }}" name="{{ key }}"{{ attrs }}>
           {% for pid, name in preset_list %}<option value="{{ pid }}" {% if value == pid %}selected{% endif %}>{{ name }}</option>{% endfor %}
         </select>
       {% elif kind == 'choice' %}
-        <select id="{{ key }}" name="{{ key }}" {% if locked %}disabled{% endif %}>
-          {% for v, l in s.choices %}<option value="{{ v }}" {% if (value.upper() if key == 'DATE_FORMAT' else value) == v %}selected{% endif %}>{{ l }}{% if key == 'DATE_FORMAT' %} (e.g. {{ now().strftime(date_formats[v]) }}){% endif %}</option>{% endfor %}
+        <select id="{{ key }}" name="{{ key }}"{{ attrs }}>
+          {% for v, l in s.choices %}<option value="{{ v }}" {% if (value.upper() if key == 'DATE_FORMAT' else value or s.default) == v %}selected{% endif %}>{{ l }}{% if key == 'DATE_FORMAT' %} ({{ now().strftime(date_formats[v]) }}){% endif %}</option>{% endfor %}
         </select>
       {% elif kind == 'number' %}
-        <input id="{{ key }}" name="{{ key }}" type="number" min="0" step="1" value="{{ value or '0' }}" class="short" inputmode="numeric" {% if locked %}disabled{% endif %}>
+        <input id="{{ key }}" name="{{ key }}" type="number" min="0" step="1" value="{{ value or '0' }}" class="short" inputmode="numeric"{{ attrs }}>
       {% elif kind == 'secret' %}
         <div class="secret" data-secret>
           {% if secrets_set.get(key) %}
@@ -122,15 +112,20 @@
             {% if not locked %}<button type="button" class="secondary" data-secret-replace {% if errors.get(key) %}hidden{% endif %}>Replace</button>
             <label class="check"><input type="checkbox" name="{{ key }}__remove" value="1" data-secret-remove> Remove</label>{% endif %}
           {% endif %}
-          <input id="{{ key }}" name="{{ key }}" type="password" autocomplete="off" spellcheck="false" data-secret-input
+          <input id="{{ key }}" name="{{ key }}" type="password" autocomplete="off" spellcheck="false" data-secret-input{% if locked %} disabled{% endif %}
                  placeholder="{{ ('New token' if 'TOKEN' in key else 'New secret') if secrets_set.get(key) else 'Not set' }}" {% if secrets_set.get(key) and not errors.get(key) %}hidden{% endif %}>
         </div>
       {% else %}
         <input id="{{ key }}" name="{{ key }}" value="{{ value }}" spellcheck="false" autocomplete="off"
-               {% if s.placeholder %}placeholder="{{ s.placeholder }}"{% endif %} {% if kind == 'paths' %}class="mono" data-paths{% endif %} {% if locked %}disabled{% endif %}>
+               {% if s.placeholder %}placeholder="{{ s.placeholder }}"{% endif %} {% if kind == 'paths' %}class="mono" data-paths{% endif %}{{ attrs }}>
       {% endif %}
+    </div>
     {% endif %}
-    {% if s.hint %}<p class="hint">{{ s.hint }}</p>{% endif %}
+    <div class="set-more">
+    {% if kind == 'style' %}
+      <label class="check"><input type="checkbox" data-style-device> Use the chosen theme in this browser only</label>
+      <p class="hint" data-style-note hidden>Chosen for this browser at once, nothing to save. Every other browser shows <span></span>.</p>
+    {% endif %}
     {% if s.default is not none and not locked %}
       <p class="field-meta"><button type="button" class="link-btn" data-reset hidden>Reset to default ({{ default_text(s) }})</button></p>
     {% endif %}
@@ -140,10 +135,11 @@
     {% endif %}
     {% if key in locks and key not in env_overrides %}<p class="flash info">{{ locks[key] }}</p>
     {% elif locked %}<p class="flash info">Set by the environment variable <code>{{ key }}={{ env_overrides[key] }}</code>, so this field is ignored.</p>{% endif %}
-    {% if errors.get(key) %}<p class="flash error">{{ errors[key] }}</p>{% endif %}
+    {% if errors.get(key) %}<p class="flash error" role="alert">{{ errors[key] }}</p>{% endif %}
     {% if kind == 'paths' %}
       <ul class="checks" data-checks>{% for p, ok in checks.get(key, []) %}<li class="{{ 'ok' if ok else 'missing' }}">{{ '✓' if ok else '✗' }} {{ p }}</li>{% endfor %}</ul>
     {% endif %}
+    </div>
   </div>
 {% endmacro %}
 
@@ -505,7 +501,7 @@
     {% endif %}
 
     {% if panels or section == 'pages' %}
-    <form method="post" action="{{ url_for('settings', section=section) }}" data-settings-form>
+    <form method="post" action="{{ url_for('settings', section=section) }}" id="settings-form" autocomplete="off" data-settings-form{% if errors %} data-unsaved{% endif %}>
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="visually-hidden" tabindex="-1" aria-hidden="true">Save</button>{# default for Enter: save #}
       {% if section == 'pages' %}
@@ -516,7 +512,7 @@
       {% endif %}
       {% for panel_title, fields in panels %}
         <section class="panel">
-          <h3 class="panel-title">{{ panel_title }}</h3>
+          {% if panel_title %}<h3 class="panel-title">{{ panel_title }}</h3>{% endif %}
           {% for s in fields %}{{ field(s) }}{% endfor %}
           {% if section == 'encoding' and panel_title == 'Default preset' %}
             <div class="preset-use">
@@ -555,14 +551,11 @@
           {% endif %}
         </section>
       {% endfor %}
-      <div class="editor-save settings-save" data-save-bar>
-        <button data-save>Save</button>
-        <button type="button" class="secondary" data-discard hidden>Discard</button>
-        <span class="muted small" data-save-state></span>
-      </div>
     </form>
+    {{ save_bar('settings-form') }}
     {% endif %}
   </div>
 </div>
+<script src="{{ url_for('static', filename='savebar.js') }}"></script>
 <script src="{{ url_for('static', filename='settings.js') }}"></script>
 {% endblock %}

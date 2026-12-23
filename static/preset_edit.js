@@ -1,4 +1,5 @@
-// Preset editor: tabs (with a dot when a tab has unsaved changes), choices that depend on
+// Preset editor: tabs, dots on the tabs and fields that aren't saved yet (their count and the tabs' names are in
+// the save bar, static/savebar.js), choices that depend on
 // another field (e.g. tunes per encoder), fields shown only for some values (custom filter
 // parameters, …), descriptions (the (i) buttons and the text under a chosen option), quick
 // size buttons, and audio tracks that can be added and removed.
@@ -12,12 +13,35 @@
   function openTab(name) {
     if (!panels.some((p) => p.dataset.tabPanel === name)) name = panels[0].dataset.tabPanel;
     panels.forEach((p) => { p.hidden = p.dataset.tabPanel !== name; });
-    tabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    tabs.forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      const strip = t.parentElement, r = t.getBoundingClientRect(), box = strip.getBoundingClientRect();
+      if (on && (r.left < box.left || r.right > box.right)) strip.scrollLeft += r.left - box.left - 40;   // phones: the tabs scroll sideways
+    });
     history.replaceState(null, "", "#" + encodeURIComponent(name));
     form.action = location.pathname + location.hash;
   }
-  tabs.forEach((t) => t.addEventListener("click", () => openTab(t.dataset.tab)));
-  openTab(decodeURIComponent(location.hash.slice(1)));
+  tabs.forEach((t, n) => {
+    t.addEventListener("click", () => openTab(t.dataset.tab));
+    t.addEventListener("keydown", (e) => {            // arrow keys, Home and End go through the tabs
+      const to = { ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs[(to + tabs.length) % tabs.length];
+      openTab(next.dataset.tab);
+      next.focus();
+    });
+  });
+  form.addEventListener("invalid", (e) => {           // a wrong value in a tab that isn't open: show it
+    const panel = e.target.closest("[data-tab-panel]");
+    if (panel && panel.hidden) openTab(panel.dataset.tabPanel);
+  }, true);
+  const fromAddress = () => openTab(decodeURIComponent(location.hash.slice(1)));
+  window.addEventListener("hashchange", fromAddress);
+  fromAddress();
 
   // The value of the field with data-field=key, looked up in the same audio track first
   function valueOf(scope, key) {
@@ -72,6 +96,7 @@
       const [w, h] = b.dataset.size.split("x");
       form.querySelector('[data-field="PictureWidth"]').value = w;
       form.querySelector('[data-field="PictureHeight"]').value = h;
+      markChanges();
     }));
   }
   form.addEventListener("change", (e) => {
@@ -120,16 +145,48 @@
     form.addEventListener("submit", renumber);
   }
 
+  // Changes against the saved preset, field by field. A choice this HandBrakeCLI doesn't have (init() picks
+  // another one) counts as a change too: that is what Save would store.
+  const inputs = (box) => [...box.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden");
+  const value = (el) => (el.type === "checkbox" ? String(el.checked) : el.value);
+  const state = (box) => inputs(box).map(value).join("\n");
+  const fields = () => [...form.querySelectorAll(".ed-field")];
+  const loaded = new Map(fields().map((f) => [f, state(f)]));   // before init()
+  const loadedTracks = list ? [...list.children] : [];
+  fields().forEach((f) => {                         // no value stored: the first choice, whichever it is, is no change
+    const sel = f.querySelector("select[data-depends]");
+    if (sel && !sel.dataset.current) loaded.set(f, null);
+  });
   init(form);
   syncShown();
-
-  // A dot on each tab whose fields differ from what was loaded (i.e. from the saved preset)
-  const state = (panel) => [...panel.querySelectorAll("input, select, textarea")]
-    .map((el) => `${el.name}=${el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value}`).join("&");
-  const saved = new Map(panels.map((p) => [p, state(p)]));
+  loaded.forEach((v, f) => { if (v === null) loaded.set(f, state(f)); });
+  let shown = false;
   function markChanges() {
-    panels.forEach((p, n) => { tabs[n].querySelector("[data-tab-dot]").hidden = state(p) === saved.get(p); });
+    const now = fields(), gone = loadedTracks.filter((t) => !t.isConnected).length;
+    const tracks = list ? [...list.children].filter((t) => !loadedTracks.includes(t)) : [];
+    const differs = now.filter((f) => loaded.has(f) && state(f) !== loaded.get(f));
+    now.forEach((f) => f.classList.toggle("changed", differs.includes(f)));
+    const where = [];
+    panels.forEach((p, n) => {
+      const yes = differs.some((f) => p.contains(f)) || (list && p.contains(list) && gone + tracks.length > 0);
+      tabs[n].querySelector("[data-tab-dot]").hidden = !yes;
+      if (yes) where.push(tabs[n].dataset.tab);
+    });
+    changes = { n: differs.length + gone + tracks.length, where };
+    if (shown) bar.update();
   }
+  let changes = { n: 0, where: [] };
+  markChanges();
+  const failed = "unsaved" in form.dataset;          // a failed save shown again: what was typed isn't saved
+  const bar = window.SaveBar.init(form, { changed: () => (failed ? { n: null } : changes), saveWhenClean: true });
+  shown = true;
   form.addEventListener("input", markChanges);
   form.addEventListener("change", markChanges);
+  // Each form saves only its own part: with changes above, saving the JSON asks first (SaveBar), and the other way round
+  const json = document.querySelector("[data-json-form]"), text = json.elements.json;
+  let sent = false;
+  json.addEventListener("submit", () => { sent = true; });
+  window.addEventListener("beforeunload", (e) => {
+    if (!sent && text.value !== text.defaultValue) { e.preventDefault(); e.returnValue = ""; }
+  });
 })();

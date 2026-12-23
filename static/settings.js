@@ -1,19 +1,26 @@
-// Settings pages: the save bar (Save only after a change, Discard, a warning when leaving with
-// changes), dots on settings that differ from their default with "Reset to default", live
-// folder checks, the write-only token field, the connection tests, the file name example, a live
-// preview of the Appearance settings, and the share cards.
+// Settings pages: what differs from the saved settings (the save bar is static/savebar.js), dots on settings that
+// differ from their default with "Reset to default", live folder checks, the write-only token field, the connection
+// tests, the file name example, a live preview of the Appearance settings, the theme for this browser only, and the
+// share cards.
 (function () {
   const root = document.documentElement;
   const form = document.querySelector("[data-settings-form]");
 
   // ─── Values ────────────────────────────────────────────────────────────────
-  const snapshot = () => (form ? new URLSearchParams(new FormData(form)).toString() : "");
+  // What Save would send, by name; the rows of the date filters count as one setting, removing a secret as its field
+  function snapshot() {
+    const all = new Map();
+    new FormData(form).forEach((v, k) => { k = k.startsWith("r_") ? "r_" : k.replace("__remove", ""); all.set(k, `${all.has(k) ? `${all.get(k)}\n` : ""}${v}`); });
+    return all;
+  }
 
   function fieldValue(el) {
     const inputs = [...el.querySelectorAll("input, select")].filter((i) => i.name === el.dataset.field);
     switch (el.dataset.kind) {
       case "bool": return inputs[0] && inputs[0].checked ? "1" : "0";
       case "event_groups": return inputs.filter((i) => i.checked).map((i) => i.value).sort().join(" ");
+      case "style": if (deviceStyle()) return el.querySelector("[data-setting]").dataset.setting;   // the setting isn't touched
+      // falls through
       case "choice": case "accent": {
         const radios = inputs.filter((i) => i.type === "radio");
         return radios.length ? (radios.find((i) => i.checked) || {}).value || "" : inputs[0].value;
@@ -30,13 +37,13 @@
     else if (kind === "event_groups") { const vals = value.split(" "); inputs.forEach((i) => { i.checked = vals.includes(i.value); }); }
     else if (inputs[0] && inputs[0].type === "radio") inputs.forEach((i) => { i.checked = i.value === value; });
     else if (inputs[0]) inputs[0].value = value;
-    inputs.forEach((i) => i.dispatchEvent(new Event("change", { bubbles: true })));
+    (inputs[0].type === "radio" ? inputs.filter((i) => i.checked) : inputs).forEach((i) => i.dispatchEvent(new Event("change", { bubbles: true })));
   }
 
   const normDefault = (el) => (el.dataset.kind === "event_groups" ? el.dataset.default.split(" ").sort().join(" ") : el.dataset.default);
 
   function markDefaults() {
-    document.querySelectorAll(".field[data-default]").forEach((el) => {
+    document.querySelectorAll(".set[data-default]").forEach((el) => {
       const differs = fieldValue(el) !== normDefault(el);
       el.classList.toggle("non-default", differs);
       const reset = el.querySelector("[data-reset]");
@@ -45,35 +52,26 @@
   }
 
   // ─── Save bar ─────────────────────────────────────────────────────────────
-  let saved = snapshot(), submitting = false;
-  const bar = form && form.querySelector("[data-save-bar]");
+  let bar = null;
   function update() {
     markDefaults();
-    if (!bar) return;
-    const dirty = snapshot() !== saved;
-    form.classList.toggle("dirty", dirty);
-    bar.querySelector("[data-save]").disabled = !dirty;
-    bar.querySelector("[data-discard]").hidden = !dirty;
-    const state = bar.querySelector("[data-save-state]"), text = dirty ? "Unsaved changes" : "No changes";
-    if (state.textContent !== text) state.textContent = text;   // only on a change: the MutationObserver below sees text changes
+    if (bar) bar.update();
   }
   if (form) {
-    // A page shown again after a failed save holds the submitted values: they count as changes
-    if (form.closest(".settings-main").querySelector(".flash.error")) saved = "";
+    const saved = snapshot(), failed = "unsaved" in form.dataset;      // failed: shown again with what was sent
+    bar = window.SaveBar.init(form, { changed() {
+      if (failed) return { n: null };
+      const now = snapshot();
+      return { n: [...new Set([...saved.keys(), ...now.keys()])].filter((k) => saved.get(k) !== now.get(k)).length };
+    } });
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     const rows = form.querySelector("[data-range-editor]");   // date filter rows added, moved or deleted
     if (rows) new MutationObserver(update).observe(rows, { childList: true });
-    form.addEventListener("submit", () => { submitting = true; });
-    bar.querySelector("[data-discard]").addEventListener("click", () => { submitting = true; location.reload(); });
-    window.addEventListener("beforeunload", (e) => {
-      if (!submitting && snapshot() !== saved) { e.preventDefault(); e.returnValue = ""; }
-    });
     form.addEventListener("click", (e) => {
       const reset = e.target.closest("[data-reset]");
       if (reset) { const el = reset.closest(".field"); setValue(el, el.dataset.default); update(); }
     });
-    update();
   }
 
   // ─── Folder checks while typing ───────────────────────────────────────────
@@ -191,41 +189,50 @@
   document.addEventListener("change", (e) => {
     const name = e.target.name;
     if (preview[name]) root.dataset[preview[name]] = e.target.value;
+    if (name === "UI_ACCENT") document.querySelector("[data-accent-name]").textContent = e.target.getAttribute("aria-label");
     if (name === "UI_MOTION") window.applyMotion();
     if (name === "UI_THEME") {
       root.dataset.themeDefault = e.target.value;
       if (!deviceTheme()) applyTheme(e.target.value);
     }
     if (name === "UI_STYLE") {
-      root.dataset.styleDefault = e.target.value;
-      if (!deviceStyle()) window.applyStyle(e.target.value);
+      if (deviceStyle()) keepStyle(e.target.value);
+      else root.dataset.styleDefault = e.target.value;
+      window.applyStyle(e.target.value);
     }
   });
-  // Theme (UI_STYLE) for this browser only: localStorage "style", applied by _app_head.html
+  // Theme (UI_STYLE) for this browser only: localStorage "style", applied by _app_head.html. While the box is ticked
+  // the picker shows and changes this browser's theme at once, and the form keeps sending the saved setting.
   function deviceStyle() {
     try { return localStorage.getItem("style"); } catch (e) { return null; }
   }
+  function keepStyle(v) {
+    try { if (v) localStorage.setItem("style", v); else localStorage.removeItem("style"); } catch (e) { /* blocked */ }
+  }
   const styleDevice = document.querySelector("[data-style-device]");
   if (styleDevice) {
-    const label = (v) => { const el = form.querySelector(`[name="UI_STYLE"][value="${v}"]`);
-      return el ? el.closest("label").querySelector(".tp-name").textContent : v; };
+    const cards = document.querySelector("[data-setting]"), note = document.querySelector("[data-style-note]"), setting = cards.dataset.setting;
+    const radio = (v) => cards.querySelector(`input[value="${v}"]`);
     const show = () => {
       const s = deviceStyle();
-      styleDevice.hidden = !s;
-      if (s) styleDevice.querySelector("span").textContent = label(s);
+      styleDevice.checked = Boolean(s);
+      note.hidden = !s;
+      note.querySelector("span").textContent = radio(setting).closest("label").querySelector(".tp-name").textContent;
+      const shown = radio(s || cards.querySelector("input:checked").value);
+      if (shown) shown.checked = true;
     };
+    form.addEventListener("formdata", (e) => { if (deviceStyle() && !radio(setting).disabled) e.formData.set("UI_STYLE", setting); });
     show();
-    document.querySelector("[data-style-device-set]").addEventListener("click", () => {
-      const picked = form.querySelector('[name="UI_STYLE"]:checked');
-      if (!picked) return;
-      try { localStorage.setItem("style", picked.value); } catch (e) { /* blocked */ }
-      window.applyStyle(picked.value);
+    styleDevice.addEventListener("change", () => {
+      if (styleDevice.checked) keepStyle(cards.querySelector("input:checked").value);
+      else {
+        keepStyle(null);
+        radio(setting).checked = true;
+        root.dataset.styleDefault = setting;
+        window.applyStyle(setting);
+      }
       show();
-    });
-    styleDevice.querySelector("[data-style-follow]").addEventListener("click", () => {
-      try { localStorage.removeItem("style"); } catch (e) { /* blocked */ }
-      window.applyStyle(root.dataset.styleDefault || "modern");
-      show();
+      update();
     });
   }
   function deviceTheme() {
@@ -253,6 +260,8 @@
       show();
     });
   }
+
+  update();
 
   // ─── Share cards: the edit button opens a share, Cancel closes it, + shows the new share ──
   const list = document.querySelector(".share-list");

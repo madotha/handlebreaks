@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_info.html" import info as info_pop %}
+{% from "_save_bar.html" import save_bar %}
 {% block title %}{{ p.PresetName }}{% endblock %}
 {% set back_url = url_for('presets_page') %}{% set back_label = 'Presets' %}
 
@@ -12,7 +13,7 @@
 
 {% macro field(f, name) %}
   {% set id = 'f-' ~ name %}
-  <div class="field{{ ' field-wide' if f.kind in ('json', 'multi') or f.attrs.mono }}" {% if f.show %}data-show='{{ f.show|tojson }}'{% endif %}>
+  <div class="field ed-field{{ ' field-wide' if f.kind in ('json', 'multi') or f.attrs.mono }}" {% if f.show %}data-show='{{ f.show|tojson }}'{% endif %}>
     {% if f.kind == 'bool' %}
       <div class="check-line"><label class="check"><input type="checkbox" id="{{ id }}" name="{{ name }}" value="1" data-field="{{ f.key }}" {% if f.value %}checked{% endif %}> {{ f.label }}{{ ignored(f) }}</label>{{ info(f) }}</div>
     {% else %}
@@ -56,43 +57,47 @@
   </fieldset>
 {% endmacro %}
 
-{% block page_title %}{{ p.PresetName }}{% if is_default %} <span class="badge">default</span>{% endif %}{% endblock %}
+{% block page_title %}{{ p.PresetName }}{% if is_default %} <span class="badge wide-only">default</span>{% endif %}{% endblock %}
 {% block page_actions %}
-    <a class="button" href="{{ url_for('preset_export', pid=pid) }}">Export</a>
+    <a class="button" href="{{ url_for('preset_export', pid=pid) }}">{{ icon('download') }}Export</a>
     <a class="button wide-only" href="{{ url_for('presets_page') }}">All presets</a>{# phones: the way back above the title #}
 {% endblock %}
 
 {% block content %}
-<p class="muted">Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
-{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+<p class="muted small used-by">{% if is_default %}<span class="phone-only"><span class="badge">default</span> </span>{% endif %}Used by: {{ shares|join(', ') if shares else 'no share' }}</p>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 
-<details class="panel compat" {% if compat.notes or not caps.available %}open{% endif %}>
-  <summary>
-    {% if caps.available %}<strong>Encoding with {{ compat.worker }}</strong>{% else %}<strong>No HandBrakeCLI here and no worker has published one yet</strong>{% endif %}
-    {% if not caps.available %}<span class="badge badge-warn">generic lists, no checks</span>
-    {% elif compat.notes %}<span class="badge badge-warn">{{ compat.notes|length }} note{{ '' if compat.notes|length == 1 else 's' }}</span>
-    {% else %}<span class="badge badge-ok">fully supported</span>{% endif %}
-  </summary>
-  {% if compat.notes %}<ul class="compat-notes">{% for n in compat.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
-  {% if compat.missing %}<p class="hint">Settings without an editor field (add them in the JSON below): <code>{{ compat.missing|join('</code>, <code>')|safe }}</code></p>{% endif %}
-  <div class="hint head-line">The choices below come from {{ "the worker's" if remote else 'this' }} HandBrakeCLI.{% call info_pop("Choices and markers", "Presets") %}
+<div class="panel compat">
+  <details class="fold-panel" {% if compat.notes or not caps.available %}open{% endif %}>
+    <summary>{{ icon('chevron') }}
+      <strong>{% if caps.available %}Encoding with {{ compat.worker }}{% else %}No HandBrakeCLI here and no worker has published one yet{% endif %}</strong>
+      {% if not caps.available %}<span class="badge badge-warn">generic lists, no checks</span>
+      {% elif compat.notes %}<span class="badge badge-warn">{{ compat.notes|length }} note{{ '' if compat.notes|length == 1 else 's' }}</span>
+      {% else %}<span class="badge badge-ok">fully supported</span>{% endif %}
+    </summary>
+    <div class="fold-body">
+      {% if compat.notes %}<ul class="compat-notes">{% for n in compat.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+      {% if compat.missing %}<p class="hint">Settings without an editor field (add them in the JSON below): <code>{{ compat.missing|join('</code>, <code>')|safe }}</code></p>{% endif %}
+      {% if caps.available and not compat.notes and not compat.missing %}<p class="hint">It knows every setting and every choice of this preset.</p>{% endif %}
+    </div>
+  </details>
+  <div class="hint head-line compat-from">The choices below come from {{ "the worker's" if remote else 'this' }} HandBrakeCLI{% call info_pop("Choices and markers", "Presets") %}
     {% if remote %}<p>The worker publishes its HandBrakeCLI's choices when it starts. Saving checks against them; the full check happens when encoding.</p>{% endif %}
     <ul><li>Options tied to a platform or hardware are marked, e.g. “macOS only” or “needs an NVIDIA GPU”. A worker on another platform can't encode with them.</li>
       <li>“Ignored by the worker” marks settings this HandBrakeCLI doesn't know (e.g. from a newer HandBrake app). They have no effect.</li>
       <li>Options HandBrakeCLI only takes per job (time range, title, chapters …) aren't part of presets.</li></ul>
   {% endcall %}</div>
-</details>
+</div>
 
-<form method="post" class="panel preset-editor" data-preset-editor>
+<form method="post" id="preset-form" class="panel preset-editor" autocomplete="off" data-preset-editor{% if error and request.form.get("mode") != "json" %} data-unsaved{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <input type="hidden" name="mode" value="form">
-  <nav class="editor-tabs" aria-label="Settings" data-tabs>
-    {% for tab, _ in tabs %}<button type="button" data-tab="{{ tab }}">{{ icon(tab_icons.get(tab, 'dots')) }}{{ tab }}<span class="tab-dot" data-tab-dot hidden data-tip="This tab has unsaved changes"><span class="sr-only">(unsaved changes)</span></span></button>{% endfor %}
-  </nav>
+  <div class="editor-tabs-bar"><div class="editor-tabs" role="tablist" aria-label="Settings" data-tabs>
+    {% for tab, _ in tabs %}<button type="button" role="tab" id="tab-{{ loop.index }}" aria-controls="panel-{{ loop.index }}" data-tab="{{ tab }}">{{ tab }}<span class="chg-dot" data-tab-dot hidden data-tip="This tab has unsaved changes"><span class="sr-only">(unsaved changes)</span></span></button>{% endfor %}
+  </div></div>
 
   {% for tab, sections in tabs %}
-    <section class="tab-panel" data-tab-panel="{{ tab }}">
-      <h2>{{ icon(tab_icons.get(tab, 'dots')) }}{{ tab }}</h2>
+    <section class="tab-panel" role="tabpanel" id="panel-{{ loop.index }}" aria-labelledby="tab-{{ loop.index }}" data-tab-panel="{{ tab }}">
       {% if tab == 'More' %}<p class="hint">Settings of this preset without an editor field, e.g. from a newer HandBrake.</p>{% endif %}
       {% for group, fields in sections %}
         <div class="field-section" data-section>
@@ -112,21 +117,21 @@
   {% endfor %}
   <datalist id="pad-colors">{% for c in ['black', 'white', 'gray', 'darkgray'] %}<option value="{{ c }}">{% endfor %}</datalist>
 
-  <div class="editor-save">
-    <button>Save</button>
-    <span class="hint">{% if caps.available %}HandBrakeCLI checks the preset before it's saved. {% endif %}Hidden fields keep their values.</span>
-  </div>
 </form>
 
-<details class="panel">
-  <summary><strong>Advanced: edit the full preset as JSON</strong></summary>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="mode" value="json">
-    <p class="hint">Every setting, as in the HandBrake app's export. Saving replaces the preset.</p>
-    <textarea class="json" name="json" spellcheck="false" aria-label="Preset JSON">{{ json_text }}</textarea>
-    <button>Save JSON</button>
-  </form>
-</details>
+<div class="panel">
+  <details class="fold-panel" {% if error and request.form.get("mode") == "json" %}open{% endif %}>
+    <summary>{{ icon('chevron') }}<strong>Advanced: edit the full preset as JSON</strong></summary>
+    <form method="post" class="fold-body" data-json-form>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="json">
+      <p class="hint">Every setting, as in the HandBrake app's export. Saving replaces the preset.</p>
+      <textarea class="json" name="json" spellcheck="false" aria-label="Preset JSON">{{ json_text }}</textarea>
+      <button class="secondary">Save JSON</button>
+    </form>
+  </details>
+</div>
+{{ save_bar('preset-form', ("HandBrakeCLI checks the preset before it's saved. " if caps.available else '') ~ 'Hidden fields keep their values.') }}
+<script src="{{ url_for('static', filename='savebar.js') }}"></script>
 <script src="{{ url_for('static', filename='preset_edit.js') }}"></script>
 {% endblock %}

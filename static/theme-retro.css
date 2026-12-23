@@ -10,7 +10,7 @@
 :root[data-style="retro"] {
   color-scheme: light;
   --face: #d4d0c8; --hilite: #ffffff; --light: #dfdfdf; --shade: #808080; --dark: #404040;
-  --navy: #0a246a; --title: linear-gradient(90deg, #0a246a, #a6caf0); --desk: #3a6ea5;   /* desk: sign-in and offline pages */
+  --navy: #0a246a; --title: linear-gradient(90deg, #0a246a, #a6caf0);
   --out: inset -1px -1px var(--dark), inset 1px 1px var(--hilite), inset -2px -2px var(--shade), inset 2px 2px var(--light);
   --in: inset 1px 1px var(--shade), inset -1px -1px var(--hilite), inset 2px 2px var(--dark), inset -2px -2px var(--light);
   --pressed: inset 1px 1px var(--dark), inset -1px -1px var(--hilite), inset 2px 2px var(--shade), inset -2px -2px var(--light);
@@ -117,6 +117,8 @@
 
   /* ─── Fields: sunken white; checkboxes and radios drawn the old way ─── */
   & input, & select, & textarea { border: 0; border-radius: 0; background-color: #fff; box-shadow: var(--in); color: #000; }
+  & input[type=file] { background: none; box-shadow: none; }
+  & input[type=file]::file-selector-button { border: 0; background: var(--face); box-shadow: var(--out); font-weight: 400; }
   & input:focus, & select:focus, & textarea:focus { border: 0; box-shadow: var(--in); }
   & input:not([type=checkbox]):not([type=radio]):focus-visible, & select:focus-visible, & textarea:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
   & input::before { content: none !important; }
@@ -141,7 +143,7 @@
   /* ─── Messages ─── */
   & .flash { border: 1px solid var(--shade); border-radius: 0; box-shadow: inset 1px 1px var(--hilite); }
   & .flash.info { background: var(--face); }
-  & .scan-msg, & .scan-note { border-radius: 0; border: 1px solid var(--shade); }
+  & .scan-msg { border-radius: 0; border: 1px solid var(--shade); }
   & .tooltip { background: #ffffe1; color: #000; border: 1px solid #000; border-radius: 0; box-shadow: none; font-weight: 400; }
   & .empty { background: #fff; border: 0; box-shadow: var(--in); }
   /* Popups are small windows; their timer is a segmented progress bar */
@@ -152,14 +154,14 @@
   & .toasts .toast-more:hover { background: var(--face); }
 
   /* ─── Surfaces: panels are group boxes, cards raised ─── */
-  & .panel, & .fun-fact, & .rp, & .track, & .share-card, & .settings-save { background: var(--face); border: 1px solid var(--shade);
+  & .panel, & .fun-fact, & .rp, & .track, & .share-card { background: var(--face); border: 1px solid var(--shade);
     border-radius: 0; box-shadow: var(--etched); }
   & .panel, & .fun-fact, & .rp, & .track { margin-bottom: 1.1rem; }
   & .fun-fact { border-left: 1px solid var(--shade); }
   & .card { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out); }
   & .card .label, & th, & .fun-fact-label, & .side-group, & .col-menu-title, & .range-head, & .fp-group legend { text-transform: none; letter-spacing: 0; }
   & fieldset { border: 1px solid var(--shade); border-radius: 0; box-shadow: var(--etched); }
-  & .segmented, & .swatches, & .theme-picker, & .check-list, & .fp-group { box-shadow: none; }
+  & .check-list, & .fp-group { box-shadow: none; }
   & .de-then { border: 0; box-shadow: none; }
   & .badge, & .codec, & .status, & .result, & .qstate, & .pill, & .tab-count, & .nav-badge, & .filter-chip, & .sort-chip { border-radius: 0; }
   & .codec, & .status, & .result, & .qstate, & .badge { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
@@ -221,10 +223,18 @@
   & .seg { border: 0; border-radius: 0; background: transparent; gap: 2px; padding: 0; }
   & .seg span { min-height: var(--control-h); border-radius: 0; color: #000; background: var(--face); box-shadow: var(--out); font-weight: 400; }
   & .seg input:checked + span { background: var(--dither); box-shadow: var(--pressed); color: #000; font-weight: 700; }
-  & .mod-dot { border-radius: 0; background: var(--navy); }
-  & .theme-card { background: var(--face); border: 0; box-shadow: var(--out); }
-  & .theme-card:has(input:checked) { box-shadow: var(--out), 0 0 0 2px var(--navy); }
-  & form.dirty .settings-save { border-color: var(--shade); box-shadow: var(--out); }
+  & .mod-dot { border-radius: 0; }
+  & .tp-frame { padding: 4px; border-radius: 0; background: var(--face); box-shadow: var(--out); }
+  & .theme-card:hover .tp-frame { box-shadow: var(--out); }
+  & .theme-card input:checked ~ .tp-frame { box-shadow: var(--out), 0 0 0 3px var(--navy); }
+  & .save-bar { border: 0; border-radius: 0; background: var(--face); }
+  & .save-bar.dirty { box-shadow: var(--out), var(--shadow-pop); }
+  /* Preset editor: tips like the yellow tooltips, square marks, plain section titles */
+  & .tip-text { border: 1px solid #000; border-radius: 0; background: #ffffe1; color: #000; }
+  & .chg-dot, & .ed-field.changed > :is(.label-line, .check-line)::after { border-radius: 0; background: var(--navy); box-shadow: none; }
+  & .tab-panel h3.field-group { font-size: .92rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; }
+  & .editor-tabs-bar { border-radius: 0; }
+  & .side { background: #fff; border: 0; border-radius: 0; box-shadow: var(--in); }
 
   /* ─── Files: the tree is a white tree view with [+]/[-] boxes ─── */
   & .folder-pane, & .folder-view, & .filter-panel { background: var(--face); border: 1px solid var(--shade); border-radius: 0; box-shadow: var(--etched); }
@@ -275,13 +285,15 @@
 
   /* ─── Stats: charts like an old office program: framed bars, black axes ─── */
   & .hbar-fill .bar-seg, & .col-fill .bar-seg { outline: 1px solid #000; outline-offset: -1px; }
-  & .hbar-fill .bar-seg:last-child, & .col-fill .bar-seg:first-child { border-radius: 0; }
-  & .col-plot { background: #fff; box-shadow: var(--thin-in); border-left: 1px solid #000; }
-  & .swatch { border-radius: 0; outline: 1px solid #000; outline-offset: -1px; }
+  & .hbar-fill .bar-seg, & .col-fill .bar-seg { border-radius: 0 !important; }
+  & .col-plot { padding-inline: 8px; background: #fff; box-shadow: var(--thin-in); }
+  & .col-labels { padding-inline: 8px; }
+  & .legend .key { border-radius: 0; outline: 1px solid #000; outline-offset: -1px; }
 
-  /* ─── Sign-in and offline pages: a window in the middle of the desktop ─── */
-  & body:not(.app) { background: var(--desk); }
-  & .auth-page, & .offline-page { min-height: 0; margin: 12vh auto 2rem; padding: 1.5rem 1.75rem; background: var(--face); box-shadow: var(--out); }
+  /* ─── Sign-in and offline pages: a window in the middle ─── */
+  & .auth-card { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--out); }
+  & .auth-help { border-radius: 0; }
+  & .auth-help[open] { background: #ffffe1; border: 1px solid #000; }
 }
 
 /* The rail: the title bar holds only the logo */
@@ -327,8 +339,11 @@
     & .fr-list, & .files-level { margin-inline: 0; }
     & .fr-row { padding-inline: .5rem; }
     & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */
+    & .panel { --py: .95rem; --px: 1rem; }
+    & .side { background: none; border: 0; box-shadow: none; }
+    & .preset-list tr { padding-inline: .6rem; }
+    & .editor-tabs-bar { background: var(--face); }
     & .view-tabs :is(a, button) { padding-inline: .15rem; }   /* the four tabs with their borders fit at 360 px */
-    & .auth-page, & .offline-page { margin: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
   }
 }
 /* Firefox has no scroll bar parts to draw, only colors */

@@ -199,7 +199,7 @@ SETTINGS_PAGES = {
         ]),
         ("Originals", [
             S("KEEP_ORIGINALS", "Keep originals when replacing", "bool",
-              "The default of “Keep the original” in the Replace dialogs.", "1",
+              "The default of “Keep the original” in the Replace panel.", "1",
               info="On: the original goes to the .replaced folder in the output folder. Off: it's deleted right "
                    "after the move. Each replace can still change it.", wiki="Replacing-Originals"),
             S("KEEP_ORIGINALS_DAYS", "Delete kept originals after (days)", "number", "0 = never.", "0",
@@ -229,35 +229,33 @@ SETTINGS_PAGES = {
         ]),
     ]),
     "appearance": ("Interface", "Appearance", [
-        ("Theme", [
+        ("", [
             S("UI_STYLE", "Theme", "style", "", "modern", choices=list(STYLES.items()), scope="user",
               info="Retro is inspired by Windows ME, Millennium by Windows XP. Both are light only and use "
-                   "their own colors, so Mode and Accent color apply to Modern only. “Use in this browser only” "
+                   "their own colors, so Mode and Accent color apply to Modern only. “Use the chosen theme in this browser only” "
                    "keeps a theme for one browser, e.g. Modern on the phone and Retro on the desktop."),
-            S("UI_THEME", "Mode", "choice", "", "auto",
-              choices=[("auto", "Follow the system"), ("light", "Light"), ("dark", "Dark")], scope="user",
-              modern_only=True, info="The theme button (in the sidebar, on phones below the list of settings) changes it for one browser only."),
+        ]),
+        ("", [
+            S("UI_THEME", "Mode", "choice", "Modern only. Retro and Millennium are always light.", "auto",
+              choices=[("auto", "System"), ("light", "Light"), ("dark", "Dark")], scope="user",
+              modern_only=True, info="System follows the device's light or dark mode. The theme button (in the sidebar, on phones below the list of settings) changes it for one browser only."),
             S("UI_ACCENT", "Accent color", "accent", "", "amber", choices=list(ACCENTS.items()), scope="user",
               modern_only=True, info="The color of buttons, links and selections. Status and codec colors stay the same."),
-        ]),
-        ("Text and layout", [
             S("UI_TEXT_SIZE", "Text size", "choice", "", "normal",
               choices=[("small", "Small"), ("normal", "Normal"), ("large", "Large")], scope="user",
               info="Scales text, buttons and tables together."),
-            S("UI_DENSITY", "Density", "choice", "", "comfortable",
+            S("UI_DENSITY", "Density", "choice", "Desktop only. Phones keep their tap targets.", "comfortable",
               choices=[("comfortable", "Comfortable"), ("compact", "Compact")], scope="user",
-              info="Compact fits more rows of the Files and Status lists on the screen. Phones keep their larger rows."),
+              info="Compact fits more rows of the Files and Status lists on the screen."),
             S("DATE_FORMAT", "Date format", "choice", "", DEFAULT_DATE_FORMAT,
               choices=[(f, f) for f in DATE_FORMATS], scope="user",
               info="How dates are shown everywhere in the web UI, always followed by the time (24 h)."),
-        ]),
-        ("Accessibility", [
             S("UI_CONTRAST", "Contrast", "choice", "", "normal",
-              choices=[("normal", "Normal"), ("more", "More contrast")], scope="user",
-              info="More contrast makes secondary text and borders darker (lighter in dark mode)."),
+              choices=[("normal", "Normal"), ("more", "More")], scope="user",
+              info="More makes secondary text and borders darker (lighter in dark mode)."),
             S("UI_MOTION", "Animations", "choice", "", "system",
-              choices=[("system", "Follow the system"), ("reduce", "Reduced")], scope="user",
-              info="Reduced turns off sliding bars, popups and spinners."),
+              choices=[("system", "System"), ("reduce", "Reduced")], scope="user",
+              info="System follows the device's own setting for less motion. Reduced turns off sliding bars, popups and spinners."),
         ]),
     ]),
     "notifications": ("Interface", "Notifications", [
@@ -3247,8 +3245,6 @@ def replace_info(rows):
     return rows
 
 
-TAB_ICONS = {"Summary": "summary", "Dimensions": "crop", "Filters": "sliders", "Video": "film",
-             "Audio": "speaker", "Subtitles": "captions", "More": "dots"}      # preset editor tabs (_icons.html)
 VIEWS = {"queue": "Queue", "review": "Awaiting review", "history": "History", "originals": "Kept originals"}   # tabs of the Status page
 
 # Sortable columns per tab: field -> (label, sort key of a row). No sorting = the tab's own order:
@@ -4112,14 +4108,6 @@ SIZE_BINS = [(0, 1, "< 1"), (1, 2, "1–2"), (2, 4, "2–4"), (4, 8, "4–8"),
              (8, 15, "8–15"), (15, 30, "15–30"), (30, math.inf, "≥ 30")]           # GB
 
 
-def nice_ceil(v):
-    """Round up to 1, 2, 2.5 or 5 × 10^n for a clean axis maximum."""
-    if v <= 0:
-        return 1
-    exp = 10 ** math.floor(math.log10(v))
-    return next(m * exp for m in (1, 2, 2.5, 5, 10) if m * exp >= v)
-
-
 def chart(title, subtitle, kind, unit, series, rows):
     """rows: [(label, {series_key: value})]. Adds widths and display values for the template.
     kind: bars (horizontal) or columns (vertical); unit: count or size."""
@@ -4127,18 +4115,17 @@ def chart(title, subtitle, kind, unit, series, rows):
     used = [(k, name) for k, name in series if any(v.get(k) for _, v in rows)]
     totals = [sum(v.values()) for _, v in rows]
     top = max(totals, default=0)
-    axis_max = nice_ceil(top) if kind == "columns" and unit == "count" else top or 1
+    top = top or 1
     out = []
     for (label, values), total in zip(rows, totals):
         segs = [{"cls": k, "series": name, "value": values.get(k, 0), "display": fmt(values.get(k, 0)),
-                 "pct": values.get(k, 0) / axis_max * 100,
+                 "pct": values.get(k, 0) / top * 100,
                  "share": values.get(k, 0) / total * 100 if total else 0}
                 for k, name in used if values.get(k)]
         out.append({"label": label, "segments": segs, "total": total, "display": fmt(total),
-                    "pct": total / axis_max * 100})
-    ticks = [(fmt(round(axis_max * f)), f * 100) for f in (0, 0.5, 1)] if kind == "columns" else []
+                    "pct": total / top * 100})
     return {"title": title, "subtitle": subtitle, "kind": kind, "series": used, "rows": out,
-            "ticks": ticks, "id": re.sub(r"\W+", "-", title.lower())}
+            "id": re.sub(r"\W+", "-", title.lower())}
 
 
 def bin_case(column, bins, scale):
@@ -4357,7 +4344,7 @@ def preset_edit(pid):
     shown = new if error and new and request.form.get("mode") != "json" else preset   # keep the user's input on errors
     tabs, tracks, track_template = presets.editor(shown, caps)
     return render_template(
-        "preset_edit.html", pid=pid, p=preset, caps=caps, error=error, tabs=tabs, tracks=tracks, remote=remote, tab_icons=TAB_ICONS,
+        "preset_edit.html", pid=pid, p=preset, caps=caps, error=error, tabs=tabs, tracks=tracks, remote=remote,
         compat=presets.compatibility(shown, caps, remote, presets.file_format(pid)),
         track_template=track_template, json_text=json_text or json.dumps(preset, indent=2, ensure_ascii=False),
         shares=usage.get(pid, []), is_default=pid == default)

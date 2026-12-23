@@ -10,7 +10,8 @@
 </head>
 <body>
   <main class="auth-page">
-    <img class="offline-mark" src="{{ url_for('static', filename='favicon.svg') }}" alt="">
+    <p class="auth-brand"><img src="{{ url_for('static', filename='favicon.svg') }}" alt="">Handlebreaks</p>
+    <div class="auth-card">
     {% if mode == 'setup' %}
       <h1>Create the account</h1>
       <p class="muted">Enter the setup code to show that you run this install, then choose a user name and password.</p>
@@ -23,7 +24,7 @@
     {% for cat, msg in get_flashed_messages(with_categories=true) %}<p class="flash {{ cat }}">{{ msg }}</p>{% endfor %}
     {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 
-    {% macro sso_link() %}{% if sso %}<a class="button auth-sso" href="{{ url_for('oidc_start', next=next or None) }}">{{ sso }}</a>{% endif %}{% endmacro %}
+    {% macro sso_link() %}{% if sso %}<a class="button auth-sso" href="{{ url_for('oidc_start', next=next or None) }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>{{ sso }}</a>{% endif %}{% endmacro %}
     {% if mode == 'setup' %}
     {% if sso %}{{ sso_link() }}<p class="muted small auth-or">or create a password account</p>{% endif %}
     <form method="post" class="auth-form">
@@ -31,7 +32,7 @@
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <div class="field">
         <label for="code">Setup code</label>
-        <input id="code" name="code" value="{{ code }}" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" class="mono" placeholder="XXXX-XXXX-XXXX">
+        <input id="code" name="code" value="{{ code }}" required autofocus autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" class="mono" placeholder="XXXX-XXXX-XXXX">
         <p class="hint">{% if in_docker %}Show it with <code>docker compose logs encoding | grep "setup code"</code>, or{% else %}In <code>logs/webui.log</code>, or{% endif %} in the file <code>{{ code_file }}</code>.</p>
       </div>
       <div class="field">
@@ -55,12 +56,12 @@
       <div class="field">
         <label for="code">Code</label>
         <input id="code" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="11"
-               autocapitalize="characters" spellcheck="false" class="mono">
+               autocapitalize="characters" spellcheck="false" class="code-input"{% if error %} aria-invalid="true"{% endif %}>
         <p class="hint">Lost your phone? Enter a recovery code instead (e.g. <code>ABCDE-FGHJK</code>).</p>
       </div>
       <button>Sign in</button>
     </form>
-    <p class="muted small"><a href="{{ url_for('login') }}">Back</a></p>
+    <p class="small auth-back"><a href="{{ url_for('login') }}">Back</a></p>
     <details class="auth-help">
       <summary>No app and no recovery code?</summary>
       <p>On the machine running Handlebreaks, this turns two-factor off:</p>
@@ -94,6 +95,7 @@
       <code>{% if in_docker %}docker compose exec encoding {% endif %}python3 webui.py --set-password</code>
     </details>
     {% endif %}
+    </div>
   </main>
 </body>
 </html>
