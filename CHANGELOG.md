@@ -7,56 +7,43 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+The web UI has a new design on every page. Nothing has to be done by hand when updating. Reload pages that are still open from the version before.
+
 ### Added
-- The sidebar shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files; the page of a folder has its own address that can be bookmarked.
-- Account menu in the sidebar with **Sign out** (on phones below the list of settings pages).
-- Windows, menus and notifications open and close with short animations, each theme in its own style. In Modern the marker of tabs and switches flows to the chosen one, and pressed buttons, moved rows and folders spring gently. **Settings → Appearance → Animations** and the system's setting turn them off.
-- Files: folders in a list of their own at the left, with a resizable and hideable width; the arrow opens subfolders, the box ticks the whole folder, the name shows it on the right. It works with the arrow keys, Space and Enter. On tablets it is a drawer, on phones the folders open one after the other with a way back.
-- Files: ticks stay while you open other folders, filter, search or load more, and over a reload. **Review** lists everything ticked by folder, with what will be queued and what is left out, and removes single entries.
-- Files: **Include subfolders** lists all files below a folder; search applies while typing, and the folder list shows how many files match in each folder.
-- Files: messages for no matches (with what each filter finds on its own), unknown folders, unreachable shares and a lost connection, each with a way on.
-- Status: the running encode is one large block with its preset and the original's codec, resolution, bitrate and size. Without an encode it says why: queue empty, paused, or the worker waits.
-- Status: a **Remove** button (×) on every waiting entry, a **Size** column in the queue, **Replace…** on finished encodes in the History, and a line above every list with what is in it.
-- Status: rows glide to their new place when they are moved, and finished or removed rows leave visibly.
-- Status: **no connection** shows next to **Live updates** when the server can't be reached.
-- **Replace…** opens a panel at the right with what replacing saves. It opens at once also for hundreds of files: names are filled in as the encodes are read and can be edited meanwhile, and only files whose name is there are replaced. From 12 files it uses the full width, from 100 it groups them by folder; tabs show what needs a change, was edited or left out, with a search and **Jump to the next problem**.
-- Replace panel: files and folders can be left out, chosen files that can't be replaced are named with the reason, and one file has buttons for the previous and next one. Afterwards it shows how the replaces go, cancels the waiting ones and opens failed ones again.
-- Before anything is replaced, the web UI also checks that no file with the new name is in the folder, that the original and the encode are still the ones shown and that the share can be reached. It refuses an encode that was made from another file with the same name, and marks encodes that ffprobe can't read: they may be damaged and only replace an original that is kept.
-- Replace panel: one button leaves out all files that can't be replaced (original gone, share not reachable, encode unreadable …) and takes them back in.
-- **Fix language tags…** uses the same panel: it opens at once, shows how many files have been read and which need no change, and fills in the corrected names meanwhile. Files can be left out, names edited and checked while typing, and the renames cancelled. A share that hangs or can't be reached doesn't hold up the others, and selections of more than 1,000 files can be read on with one button.
-- **Delete encode** opens a panel that lists the encodes with folder, preset and size, says which ones can't be deleted and why, and lets you leave out single files. Its button names what will happen and to how many encodes.
-- Preset editor: fields that aren't saved yet have a dot, and the bar at the bottom says how many changes there are and in which tabs, with **Discard**. Leaving the page with changes asks first. The arrow keys go through the tabs.
-- The bar with the progress of replaces also shows renames as such, with the number done, moving, waiting and failed, and a state per file.
+- **Sidebar**: shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files. The account menu with **Sign out** is at its bottom, on phones below the list of settings pages.
+- **Files, folders**: a list of the folders at the left, resizable and hideable. The arrow opens subfolders, the box ticks the whole folder, the name shows it at the right. It works with the arrow keys, Space and Enter. On tablets it is a drawer, on phones the folders open one after the other. Every folder has its own address that can be bookmarked.
+- **Files, selection**: ticks stay while you open other folders, filter, search or load more, and over a reload. **Review** lists what is ticked by folder, says what will be queued and what is left out, and removes single entries.
+- **Files, search**: applies while typing, **Include subfolders** lists all files below a folder, and the folder list shows how many files match in each folder. Where nothing matches, the page says what each filter finds on its own.
+- **Status, running encode**: one large block with the preset and the original's codec, resolution, bitrate and size. Without an encode it says why: queue empty, paused, or the worker waits.
+- **Status, lists**: a **Remove** button (×) on every waiting entry, a **Size** column in the queue, **Replace…** on finished encodes in the History, and a line above every list with what is in it. **No connection** shows next to **Live updates** when the server can't be reached.
+- **Replace…** opens a panel at the right, at once also for hundreds of files. It shows what replacing saves, fills in the suggested names as the encodes are read, and lets you edit names and leave out files or folders meanwhile. Tabs show what needs a change, was edited or left out. Afterwards it shows how the replaces go, cancels the waiting ones and opens failed ones again.
+- **More checks before replacing**: the original and the encode must still be the ones shown, the share must be reachable, and no file with the new name may be in the folder. An encode made from another file with the same name is refused. An encode that ffprobe can't read may be damaged and only replaces an original that is kept. One button leaves out everything that can't be replaced.
+- **Fix language tags…** and **Delete encode** use such a panel, too: with a list to leave out single files, the reason for each file that can't be renamed or deleted, and a button that names what will happen. More than 1,000 files can be checked for their language tags, one part after the other.
+- **Preset editor**: fields that aren't saved yet have a dot, and the bar at the bottom says how many changes there are and in which tabs, with **Discard**. The arrow keys go through the tabs.
+- **Short animations** for windows, menus, notifications and moved rows, each theme in its own style. **Settings → Appearance → Animations** and the system's setting turn them off.
 
 ### Changed
-- Settings: the list of pages is a card, settings stand in lines with the control beside the name, and the bar at the bottom says how many changes aren't saved. On phones it floats above the tab bar and only shows while there are changes.
-- Settings → Appearance: the chosen theme has a strong frame and a bold name, the chosen accent color a ring and its name. **Use the chosen theme in this browser only** is a checkbox: while it is ticked, a click on a theme changes only this browser at once.
-- Presets and the preset editor, the pages for signing in, for the code and for the setup, and the page shown without a connection have a new look in all three themes.
-- Stats: wider columns with the number on each, without an axis, and a darker orange for other codecs in light mode that is easier to see (also in the sidebar and the folder list).
-- Notifications have a new look in all three themes; **+N more** is below them, above **Clear all notifications**. Their time stands still while a panel covers them.
-- After deleting encodes, the files left out stay ticked. The message names the reason for everything that was left out.
-- New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
-- On phones the theme button is on the **Settings** page.
-- Files: queueing a ticked folder leaves out files that are already optimized, unless **Also encode the N already optimized** in **Review** is ticked. Files you tick yourself are always queued. The API and the command line work as before.
-- Files: the numbers are one line instead of five cards, the filters a panel above the list with all codecs and statuses at a glance (**Keep open** remembers it), and the columns Duration and Added show by themselves when there is room.
-- Files: the filter for codecs that are not H.265 or AV1 is called **Not optimized** instead of **Other codecs**.
-- Status: buttons such as **Remove selected**, **Dismiss** or **Stop all** work without loading the page again. Live updates keep the scroll position, the selection, the focus, open menus and all rows loaded with **Show more**.
-- Status on tablets and phones: the result filter, sorting and the buttons for the whole list are in the **⋯** menu, the buttons for ticked entries in a bar at the bottom. On phones the running encode no longer stays pinned at the top; the ring around the Status icon shows its progress.
-- Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
-- API: `POST /replace` makes the same checks as the panel before it starts anything, except whether ffprobe can read the encode: it now refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, a file with the new name is in the folder, or the encode was made from another file with the same name.
+- **Layout**: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a bar at the bottom. Modern has new colors, rounder cards and clearer borders around fields and buttons. Retro and Millennium keep their look in the new layout.
+- **Files, queueing**: a ticked folder leaves out files that are already optimized, unless **Also encode the N already optimized** in **Review** is ticked. Files you tick yourself are always queued. The API and the command line work as before.
+- **Files, page**: the numbers are one line instead of cards, and the filters a panel above the list (**Keep open** remembers it). Columns such as Duration and Added show when there is room. Codecs that aren't H.265 or AV1 are called **Not optimized** instead of **Other codecs**, also in Stats.
+- **Status**: buttons work without loading the page again, and live updates keep the scroll position, the selection and all rows loaded with **Show more**. On tablets and phones the result filter, sorting and the buttons for the whole list are in the **⋯** menu. On phones the running encode is no longer pinned at the top; the ring around the Status icon shows its progress.
+- **Status → History** shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
+- **Progress of replaces**: the bar shows how many are done, moving, waiting and failed, with a state per file, and calls renames renames.
+- **Settings**: every setting stands on a line with its control beside it, and the bar at the bottom says how many changes aren't saved; leaving with changes asks first. **Use the chosen theme in this browser only** is a checkbox. On phones the theme button is on the Settings page.
+- **Stats**: the number stands on every column, and the orange is darker in light mode so it is easier to see.
+- **Notifications**: **+N more** is below them, above **Clear all notifications**. Their time stands still while a panel covers them.
+- **API**: `POST /replace` makes the same checks as the panel, except whether ffprobe can read the encode. It refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, when a file with the new name is in the folder, or when the encode was made from another file with the same name. If a replace can't be saved, none of the request is started.
 
 ### Fixed
-- Preset editor: adding an audio track on a Mac chose an encoder HandBrakeCLI for macOS doesn't have, so the preset couldn't be saved.
-- Settings: **Reset to default** for a theme, accent color or other choice showed the wrong one until it was saved, and a theme had no such link at all.
-- Settings → Replace was wider than a phone's screen.
-- Preset editor: after a mistake in the JSON the text to correct was folded away.
 - Deleting an encode no longer removes one that is just replacing another file of the same name, or one that was encoded again after the list was shown.
-- A failed rename said "Not replaced" in its message.
-- The keyboard focus in the details of the replace progress got lost with every update.
 - Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
-- Replacing or renaming exactly 500 files at once failed without a message.
 - Files: during the first scan of a library, the page could fail to load.
-- Status: leaving the page during a live update caused an unhandled "Load failed" error in Safari.
+- Replacing or renaming exactly 500 files at once failed without a message.
+- A failed rename said "Not replaced" in its message.
+- Preset editor: adding an audio track on a Mac chose an encoder HandBrakeCLI for macOS doesn't have, so the preset couldn't be saved.
+- Preset editor: after a mistake in the JSON the text to correct was folded away.
+- Settings: **Reset to default** for an accent color or other choice showed the wrong one until it was saved, and a theme had no such link at all.
+- Settings → Replace was wider than a phone's screen.
 
 ## [4.13.1] - 2026-12-18
 

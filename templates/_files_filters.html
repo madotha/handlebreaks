@@ -33,7 +33,7 @@
 </div>
 <div class="fp-foot">
   <p class="hint">Filters apply to the whole library. <a href="{{ url_for('settings', section='files') }}">Edit date filters and defaults</a></p>
-  <button class="fp-apply">Show files</button>
+  <button class="fp-apply" data-filter-apply>Show files</button>
   {% if has_defaults and not at_defaults %}<a class="button" href="{{ url_for('files', sort='none', **place) }}" title="The filters chosen under Settings → Pages">Reset to default</a>{% endif %}
   {% if filters %}<a class="button" href="{{ clear_url }}">Clear all</a>{% endif %}
   <button type="button" class="secondary fp-keep" data-filter-keep aria-pressed="false" title="Open the filters whenever this page is opened">Keep open</button>
