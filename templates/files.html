@@ -54,7 +54,7 @@
   <div class="filter-chips" data-part="chips">{% include "_files_chips.html" %}</div>
   <table class="col-def" data-resizable="files" hidden>{{ file_head(sort_links) }}</table>{# columns of the Columns menu, also while no file is listed #}
 
-  <div class="files-panes" data-files-panes>
+  <div class="files-panes{{ ' no-rows' if not files }}" data-files-panes>
     <script>{# as this browser left it: before the first paint, so nothing jumps #}
       (function (p) { try { const w = parseInt(localStorage.getItem("files:pane-width"), 10);
           if (w) p.style.setProperty("--pane-w", w + "px");
@@ -70,7 +70,7 @@
       </div>
     </aside>
     <div class="pane-split" data-pane-split role="separator" tabindex="0" aria-orientation="vertical" aria-controls="folder-pane" aria-label="Width of the folder list" title="Drag to change the width · double-click: normal width"></div>
-    <div class="files-main" data-files-main>
+    <div class="files-main">
       <p class="flash info" data-missing {% if not missing %}hidden{% endif %}>{{ missing.message if missing }}</p>
       <div data-part="content" data-content>{% include "_files_content.html" %}</div>
     </div>

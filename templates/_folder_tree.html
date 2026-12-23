@@ -3,7 +3,7 @@
    the focus and the keys (static/files.js), what is in it is for the mouse only. #}
 {% from "_icons.html" import icon %}
 {% macro level_list(level, filters, current, link_args) %}
-<ul class="ft-level" data-tree-level="{{ level.path }}" data-first="{{ level.first }}" role="{{ 'group' if level.path else 'none' }}">
+<ul class="ft-level" data-first="{{ level.first }}" role="{{ 'group' if level.path else 'none' }}">
   {% if level.prev is not none %}<li class="ft-more" role="treeitem" tabindex="-1"><button type="button" tabindex="-1" class="secondary" data-tree-more="{{ url_for('files_tree', path=level.path, offset=level.prev, **link_args) }}" data-where="before">Show earlier folders</button></li>{% endif %}
   {% for f in level.folders %}
   <li class="ft-item{{ ' no-match' if not f.matches }}{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}"
@@ -12,7 +12,7 @@
     <div class="ft-row">
       {% if f.has_folders %}<button type="button" class="icon-btn ft-toggle" data-tree-toggle tabindex="-1" aria-hidden="true" title="Subfolders">{{ icon('chevron') }}</button>{% else %}<span class="ft-toggle" aria-hidden="true"></span>{% endif %}
       <input type="checkbox" tabindex="-1" name="folder" value="{{ f.path }}" data-count="{{ f.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ f.name }}"{% if not f.selectable %} disabled data-locked{% endif %}>
-      <a class="ft-name" href="{{ url_for('files', folder=f.path, **link_args) }}" data-folder-link="{{ f.path }}" tabindex="-1">{{ f.name|wbr }}</a>
+      <a class="ft-name" href="{{ url_for('files', folder=f.path, **link_args) }}"="{{ f.path }}" tabindex="-1">{{ f.name|wbr }}</a>
       <span class="ft-picked" data-picked hidden></span>
       {% if f.offline %}<span class="ft-offline" title="This share isn't reachable at the moment">Not reachable</span>{% endif %}
       {% if filters %}<span class="ft-matches">{% if f.matches %}{{ f.matches|count }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">no match</span>{% endif %}</span>

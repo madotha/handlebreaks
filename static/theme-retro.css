@@ -27,9 +27,9 @@
   --codec-other-bg: #ffe6c0; --codec-other-text: #7a3500;
   /* chart marks: classic VGA green and orange (well apart in lightness), grey, navy */
   --viz-good: #008000; --viz-other: #ff9900; --viz-unknown: #a0a0a0; --viz-single: #000080;
-  --grid: #c0c0c0; --axis: #000000;
+  --axis: #000000;
   --shadow: none; --shadow-pop: 2px 2px 0 rgba(0, 0, 0, .35);
-  --header-bg: var(--face); --side-bg: var(--face); --field: #ffffff; --btn: var(--face); --btn-hover: var(--face); --track: #ffffff; --pop: var(--face);
+  --side-bg: var(--face); --field: #ffffff; --btn: var(--face); --btn-hover: var(--face); --track: #ffffff; --pop: var(--face);
   --card-border: #808080; --wash: linear-gradient(transparent, transparent);
   --hero: linear-gradient(var(--face), var(--face)); --hero-muted: #4a4a4a; --hero-bar: var(--navy); --hero-shadow: var(--etched);
   --logo-bg: #e5a00d; --logo-fg: #1a1406;
@@ -323,7 +323,8 @@
     & .settings-index .side a[aria-current] { color: #000; background: var(--face); font-weight: 400; }
     & main { padding-top: env(safe-area-inset-top); }
     & .page-top { margin: 0 -1rem .9rem; padding: 0 1rem; background: var(--title) top / 100% 3.375rem no-repeat; flex-wrap: wrap; }
-    & .page-top .page-title { display: flex; align-items: center; height: 3.375rem; font-size: 1.1875rem; color: #fff; overflow: hidden; white-space: nowrap; }
+    & .page-top .page-title { height: 3.375rem; line-height: 3.375rem; font-size: 1.1875rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .export-text { position: absolute; clip-path: inset(50%); }      /* the icon alone: room for the preset's name */
     & .page-top:has(> .back-link:not([hidden])) .page-title { font-size: 1.1875rem; }
     & .page-top .back-link { flex-basis: auto; margin: 0 -.5rem 0 -.8rem; min-width: var(--tap); justify-content: center; color: #fff; }
     & .back-link span { display: none; }

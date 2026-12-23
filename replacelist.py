@@ -693,6 +693,25 @@ def _replace_problems(made, pairs, disk, keep):
     return errors
 
 
+class NotSaved(Exception):
+    """Jobs couldn't be written. late: how many the worker had started before they were taken back."""
+    def __init__(self, error, late):
+        super().__init__(str(error))
+        self.late = late
+
+
+def _all_or_none(wanted):
+    """Create a job for each [(key, function that creates it)]: [(job id, key)]. If one can't be
+    written (e.g. disk full), those made before are taken back."""
+    made = []
+    try:
+        for key, create_job in wanted:
+            made.append((create_job(), key))
+    except (OSError, SystemExit) as e:
+        raise NotSaved(e, enc.cancel_replaces(ids={i for i, _ in made})[1] if made else 0) from e
+    return made
+
+
 def start_direct(items):
     """The REST API's replace, without a list: [(key, new name, keep the original)]. Checks what the
     panel checks, except whether ffprobe can read the encode (the API doesn't probe). Returns
@@ -720,8 +739,8 @@ def start_direct(items):
                 errors[key] = problem
         if errors:
             return errors, []
-        return {}, [(enc.request_replace(key, encoded, name, keep), key)
-                    for (key, encoded, name), (_, _, keep) in zip(jobs, items)]
+        return {}, _all_or_none([(key, lambda key=key, encoded=encoded, name=name, keep=keep: enc.request_replace(key, encoded, name, keep))
+                                 for (key, encoded, name), (_, _, keep) in zip(jobs, items)])
 
 
 def _rename_problems(made, pairs, disk):
@@ -751,15 +770,12 @@ def start(made, pairs, keep=True):
         errors = _rename_problems(made, pairs, disk) if rename else _replace_problems(made, pairs, disk, keep)
         if errors:
             return {"errors": errors}
-        made_jobs = []
         try:
-            for key, name in pairs:
-                made_jobs.append((enc.request_rename(key, name) if rename else
-                                  enc.request_replace(key, made.items[key]["encoded"], name, keep), key))
-        except (OSError, SystemExit) as e:      # e.g. disk full: take back what was created
-            late = enc.cancel_replaces(ids={i for i, _ in made_jobs})[1] if made_jobs else 0
+            made_jobs = _all_or_none([(key, lambda key=key, name=name: enc.request_rename(key, name) if rename else
+                                       enc.request_replace(key, made.items[key]["encoded"], name, keep)) for key, name in pairs])
+        except NotSaved as e:
             return {"error": f"The {'renames' if rename else 'replaces'} couldn't be saved ({e}). " + (
-                f"{late} had already been started by the worker." if late else f"Nothing was {word}.")}
+                f"{e.late} had already been started by the worker." if e.late else f"Nothing was {word}.")}
         with _LOCK:
             made.jobs = made_jobs
         return {"jobs": made_jobs}

@@ -28,9 +28,9 @@
   --codec-other-bg: #fde8c8; --codec-other-text: #8a3f00;
   /* chart marks: XP green and orange (well apart in lightness), grey, selection blue */
   --viz-good: #2a8a2a; --viz-other: #f39c12; --viz-unknown: #a7a6a0; --viz-single: #316ac5;
-  --grid: #dcdacb; --axis: #8a8a7c;
+  --axis: #8a8a7c;
   --shadow: 0 1px 2px rgba(0, 0, 0, .12); --shadow-pop: 2px 3px 8px rgba(0, 0, 0, .35);
-  --header-bg: var(--face); --side-bg: linear-gradient(180deg, #7ba2e7, #5a6bc9); --field: #ffffff; --btn: #ffffff; --btn-hover: #ffffff; --track: #ffffff; --pop: var(--face);
+  --side-bg: linear-gradient(180deg, #7ba2e7, #5a6bc9); --field: #ffffff; --btn: #ffffff; --btn-hover: #ffffff; --track: #ffffff; --pop: var(--face);
   --card-border: #b8b5a0; --wash: linear-gradient(transparent, transparent);
   --hero: linear-gradient(90deg, #fff, #c6d3f7) top / 100% 44px no-repeat #fff; --hero-muted: #5c5c5c; --hero-bar: #2ed330; --hero-shadow: 0 1px 2px rgb(0 0 0 / .12);
   --logo-bg: #e5a00d; --logo-fg: #1a1406;
@@ -324,7 +324,8 @@
     & .settings-index .side a[aria-current] { color: var(--pane); font-weight: 400; }
     & main { padding-top: env(safe-area-inset-top); }
     & .page-top { margin: 0 -1rem .9rem; padding: 0 1rem; background: var(--titlebar) top / 100% 3.375rem no-repeat; }
-    & .page-top .page-title { display: flex; align-items: center; height: 3.375rem; font-size: 1.1875rem; color: #fff; text-shadow: 1px 1px #0f1089; overflow: hidden; white-space: nowrap; }
+    & .page-top .page-title { height: 3.375rem; line-height: 3.375rem; font-size: 1.1875rem; color: #fff; text-shadow: 1px 1px #0f1089; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .export-text { position: absolute; clip-path: inset(50%); }      /* the icon alone: room for the preset's name */
     & .page-top:has(> .back-link:not([hidden])) .page-title { font-size: 1.1875rem; }
     & .page-top .back-link { flex-basis: auto; margin: 0 -.5rem 0 -.8rem; min-width: var(--tap); justify-content: center; color: #fff; }
     & .back-link span { display: none; }

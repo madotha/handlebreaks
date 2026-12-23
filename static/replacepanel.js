@@ -973,7 +973,7 @@
       if (document.hidden) { follow(1500); return; }
       const p = await ask(`${urls.progress}?${new URLSearchParams({ list: S.id })}`, null, S.stopper.signal);
       if (S !== mine) return;
-      if (p.gone) return;                           // the bar at the top knows more
+      if (p.gone) { holdBar(false); say("The web UI was started again meanwhile. The bar above the list shows how it goes on."); return; }
       if (!p.error) renderProgress(p);
       if (p.error || p.active) follow(p.error ? 5000 : 1500);
     }, wait);

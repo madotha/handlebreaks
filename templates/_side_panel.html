@@ -15,7 +15,7 @@
     {%- if wide_toggle == 'text' %}<button type="button" class="secondary sp-wide" data-panel-wide data-wide="Full width" data-narrow="Narrow panel">Full width</button>
     {%- elif wide_toggle %}<button type="button" class="icon-btn icon-lg" data-panel-wide aria-pressed="false" aria-label="Full width" data-tip="Full width">{{ icon('expand') }}</button>{% endif %}
     <button type="button" class="icon-btn icon-lg" data-panel-close aria-label="Close" data-tip="Close">{{ icon('close') }}</button></header>
-  <div class="sp-body" data-panel-body>{{ caller('body') }}</div>
+  <div class="sp-body">{{ caller('body') }}</div>
   {%- if foot %}<footer class="sp-foot">{{ caller('foot') }}</footer>{% endif %}
 </dialog>
 {%- endmacro %}

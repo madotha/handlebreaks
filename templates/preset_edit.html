@@ -59,7 +59,7 @@
 
 {% block page_title %}{{ p.PresetName }}{% if is_default %} <span class="badge wide-only">default</span>{% endif %}{% endblock %}
 {% block page_actions %}
-    <a class="button" href="{{ url_for('preset_export', pid=pid) }}">{{ icon('download') }}Export</a>
+    <a class="button" href="{{ url_for('preset_export', pid=pid) }}">{{ icon('download') }}<span class="export-text">Export</span></a>
     <a class="button wide-only" href="{{ url_for('presets_page') }}">All presets</a>{# phones: the way back above the title #}
 {% endblock %}
 

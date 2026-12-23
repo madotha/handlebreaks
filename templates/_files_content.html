@@ -20,7 +20,7 @@
     {# The library itself can't be ticked in a form: its box stands for the boxes of the shares #}
     <label class="fv-pick"><input type="checkbox" {% if folder.path %}name="folder" value="{{ folder.path }}"{% else %}data-select-library{% endif %} data-count="{{ folder.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ folder.name }}"{% if not folder.selectable %} disabled data-locked{% endif %}><span class="phone-only" aria-hidden="true">All</span></label>
     <div class="fv-title">
-      {% if folder.path %}<nav class="fv-crumbs" aria-label="Folder"><a href="{{ url_for('files', **link_args) }}" data-folder-link="">Library</a>{% for name, path in crumbs[:-1] %} <span aria-hidden="true">›</span> <a href="{{ url_for('files', folder=path, **link_args) }}" data-folder-link="{{ path }}">{{ name }}</a>{% endfor %}</nav>{% endif %}
+      {% if folder.path %}<nav class="fv-crumbs" aria-label="Folder"><a href="{{ url_for('files', **link_args) }}"="">Library</a>{% for name, path in crumbs[:-1] %} <span aria-hidden="true">›</span> <a href="{{ url_for('files', folder=path, **link_args) }}" data-folder-link="{{ path }}">{{ name }}</a>{% endfor %}</nav>{% endif %}
       <h2 tabindex="-1" data-folder-title>{{ folder.name|wbr }}</h2>
       {% if folder.offline %}<span class="ft-offline" title="Its files are listed as last scanned">Not reachable</span>{% endif %}
       <p class="fv-info">
@@ -32,7 +32,7 @@
     <strong class="fv-pct">{{ folder.pct }} %</strong></span>{% endif %}
     {% if folder.path %}<button type="button" class="icon-btn icon-lg" value="{{ folder.path }}" data-scan-path data-files="{{ folder.count }}" aria-label="Scan this folder again" data-tip="Scan this folder again (re-reads its files with ffprobe)">{{ icon('refresh') }}</button>{% endif %}
   </header>
-  {% if not sub and level.folders %}<ul class="fr-list" data-folder-rows>{% include "_folder_rows.html" %}</ul>{% endif %}
+  {% if not sub and level.folders %}<ul class="fr-list">{% include "_folder_rows.html" %}</ul>{% endif %}
   {% if files %}
   <div class="table-wrap files-level">
     <table data-resizable="files">

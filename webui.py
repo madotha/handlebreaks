@@ -1203,7 +1203,7 @@ PUBLIC_ENDPOINTS = {"static", "health", "manifest", "service_worker", "offline",
                     "login_mfa", "oidc_start", "oidc_callback"}
 
 
-SELECTION_ENDPOINTS = {"queue", "replace_list", "replace_list_start", "rename_preview", "rename_bulk", "files_selection"}
+SELECTION_ENDPOINTS = {"queue", "replace_list", "replace_list_start", "rename_list", "files_selection"}
 
 
 @app.before_request
@@ -4100,7 +4100,7 @@ def start_scan():
 
 # ─── Stats ────────────────────────────────────────────────────────────────────
 
-CLASS_SERIES = [("good", "Optimized (H.265, AV1)"), ("other", "Other codecs"), ("unknown", "Not probed")]
+CLASS_SERIES = [("good", "Optimized (H.265, AV1)"), ("other", "Not optimized"), ("unknown", "Not probed")]
 GB = 1024 ** 3
 BITRATE_BINS = [(0, 2, "< 2"), (2, 4, "2–4"), (4, 8, "4–8"), (8, 15, "8–15"),
                 (15, 25, "15–25"), (25, 40, "25–40"), (40, math.inf, "≥ 40")]       # Mbit/s

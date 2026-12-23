@@ -1508,7 +1508,11 @@ def replace_start():
         pairs.append((it["key"], name.strip()))
         keep = it.get("keep_original", default_keep)
         keeps.append(keep if isinstance(keep, bool) else default_keep)
-    errors, jobs = ui.replacelist.start_direct([(k, n, keep) for (k, n), keep in zip(pairs, keeps)])
+    try:
+        errors, jobs = ui.replacelist.start_direct([(k, n, keep) for (k, n), keep in zip(pairs, keeps)])
+    except ui.replacelist.NotSaved as e:
+        raise APIError(500, "internal_error", f"The replaces couldn't be saved ({e}). " + (
+            f"{e.late} had already been started by the worker." if e.late else "Nothing was started."))
     if errors:
         raise APIError(422, "validation_failed", "Nothing was started; fix these items.",
                        items=[{"key": k, "reason": v} for k, v in errors.items()])

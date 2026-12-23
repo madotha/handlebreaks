@@ -1,6 +1,6 @@
 {# What the list on the Files page holds and how it is sorted (a menu: also for folders and phones, which have no column headers). #}
 {% from "_icons.html" import icon %}
-<span class="ff-count" data-count-text>
+<span class="ff-count">
   {%- if filters %}{{ folder.matches|count }} of {{ folder.count|count }} files{% if current %} <span class="ff-in">in {{ folder.name }}</span>{% endif %}
   {%- elif sub %}{{ folder.count|count }} file{{ '' if folder.count == 1 else 's' }}
   {%- else %}{% if level.total %}{{ level.total|count }} folder{{ '' if level.total == 1 else 's' }}{% endif %}{{ ' · ' if level.total and total_files }}{% if total_files or not level.total %}{{ total_files|count }} file{{ '' if total_files == 1 else 's' }}{% endif %}{% endif -%}

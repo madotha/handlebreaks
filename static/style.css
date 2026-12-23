@@ -22,10 +22,9 @@
   --codec-other-bg: #fdeedd; --codec-other-text: #9a4a0c;
   /* chart marks (validated pair: green/orange, plus one hue for single series) */
   --viz-good: #006b3c; --viz-other: #d2741a; --viz-unknown: #b8b6ae; --viz-single: #2a78d6;
-  --grid: #e1e0d9; --axis: #c3c2b7;
+  --axis: #c3c2b7;
   --shadow: 0 1px 1px rgb(40 30 0 / .05), 0 4px 10px rgb(60 45 0 / .06), 0 16px 32px rgb(60 45 0 / .06);
   --shadow-pop: 0 12px 32px rgb(0 0 0 / .28);
-  --header-bg: rgb(255 255 255 / .9);               /* translucent bars over the content */
   --wash: radial-gradient(70% 320px at 35% 0, color-mix(in srgb, var(--accent) 12%, transparent), transparent);
   /* the big block (running encode, "Replacing saves"): always white text */
   --hero: linear-gradient(165deg, #7d5606, #463004); --hero-muted: #f1dfb4; --hero-bar: #f5c24a;
@@ -74,9 +73,8 @@
   --codec-good-bg: #15301f; --codec-good-text: #6fd39a;
   --codec-other-bg: #3a2414; --codec-other-text: #f4a868;
   --viz-good: #0f7a48; --viz-other: #d9772a; --viz-unknown: #5d5c57; --viz-single: #3987e5;
-  --grid: #2c2c2a; --axis: #383835;
+  --axis: #383835;
   --shadow: 0 8px 24px rgb(0 0 0 / .45); --shadow-pop: 0 12px 32px rgb(0 0 0 / .6);
-  --header-bg: rgb(28 28 30 / .9);
   --wash: radial-gradient(70% 320px at 35% 0, color-mix(in srgb, var(--accent) 10%, transparent), transparent);
   --hero: linear-gradient(165deg, #5a3f06, #241a05); --hero-muted: #e9d6a6; --hero-bar: #f2b53a; --hero-shadow: 0 10px 24px rgb(0 0 0 / .55);
 }
@@ -93,9 +91,8 @@
     --codec-good-bg: #15301f; --codec-good-text: #6fd39a;
     --codec-other-bg: #3a2414; --codec-other-text: #f4a868;
     --viz-good: #0f7a48; --viz-other: #d9772a; --viz-unknown: #5d5c57; --viz-single: #3987e5;
-    --grid: #2c2c2a; --axis: #383835;
+    --axis: #383835;
     --shadow: 0 8px 24px rgb(0 0 0 / .45); --shadow-pop: 0 12px 32px rgb(0 0 0 / .6);
-    --header-bg: rgb(28 28 30 / .9);
     --wash: radial-gradient(70% 320px at 35% 0, color-mix(in srgb, var(--accent) 10%, transparent), transparent);
     --hero: linear-gradient(165deg, #5a3f06, #241a05); --hero-muted: #e9d6a6; --hero-bar: #f2b53a; --hero-shadow: 0 10px 24px rgb(0 0 0 / .55);
   }
@@ -420,6 +417,7 @@ a.sort-link.active, th[aria-sort="ascending"], th[aria-sort="descending"] { colo
 .lib-numbers > div { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .lib-numbers :is(dt, dd) { margin: 0; }
 .lib-numbers dd:not(.meter) { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lib-numbers dt:empty { display: none; }
 .lib-numbers div:not([class]) dt { order: 1; }    /* "411 videos", but "Last scan 09:00" */
 .lib-numbers .meter { width: 3.25rem; height: 6px; margin: 0; order: 2; }
 .lib-numbers .ln-free { font-weight: 400; color: var(--muted); }
@@ -445,7 +443,7 @@ a.sort-link.active, th[aria-sort="ascending"], th[aria-sort="descending"] { colo
 .sort-btn .i { width: .85rem; height: .85rem; }
 .menu-item[aria-current] { font-weight: 700; }
 .menu-end { margin-left: auto; }
-.col-hidden:not(:empty) { font-size: .8rem; font-weight: 400; color: var(--muted); }
+.col-hidden:not(:empty) { font-size: .8rem; white-space: nowrap; font-weight: 400; color: var(--muted); }
 
 /* A part that folds open: its height moves (Rows.fold(); .moving cuts its content off meanwhile) */
 .fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--dur-fold) var(--ease-fold), visibility 0s var(--dur-fold); }
@@ -635,7 +633,7 @@ html:has(.files-bar:not([hidden])) .toasts.expanded { max-height: calc(100vh - v
   .folder-pane, .pane-split, #folder-drawer .pane-head { display: none; }
   .folders-btn { display: inline-flex; }
   .files-tools .col-hidden { display: none; }
-  .files-tools:has(~ .files-panes:not(:has([data-file-rows]))) .col-menu-slot { display: none; }      /* no columns here, little room */
+  .files-tools:has(~ .files-panes.no-rows) .col-menu-slot { display: none; }      /* no columns here, little room */
   .files-tools input[type=search] { flex: 1 1 11rem; }
   #folder-drawer .sp-body { padding: 0 .5rem 1rem; }
   #folder-drawer .pane-inner { padding: 0; }
@@ -1520,7 +1518,8 @@ html.panel-gutter { scrollbar-gutter: stable; }
   .preset-list thead { display: none; }
   .preset-list, .preset-list tbody, .preset-list tr, .preset-list td { display: block; }
   .preset-list tr { padding: .7rem 0; border-bottom: 1px solid var(--border); }
-  .preset-list tr:last-child { border-bottom: 0; }
+  .preset-list tr:first-child { padding-top: 0; }
+  .preset-list tr:last-child { padding-bottom: 0; border-bottom: 0; }
   .preset-list td { width: auto !important; border: 0; padding: .15rem 0; background: none !important; }
   .preset-list td:last-child .row-actions { justify-content: flex-start; margin-top: .35rem; }
 

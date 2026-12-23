@@ -470,6 +470,7 @@
       if (window.localizeTimes) window.localizeTimes(content);
       if (!fresh) window.Motion.swap(content.firstElementChild);
     }
+    panes.classList.toggle("no-rows", !rowsShown());
     paint(content);
     if (picked.keys.size + picked.folders.size && (view.version !== before.version || JSON.stringify(view.filters) !== JSON.stringify(before.filters))) changed();
     if (focused && !focused.isConnected && document.activeElement === document.body) {     // the clicked link is gone
@@ -899,7 +900,8 @@
   });
   async function moreRows(btn) {
     const r = await ask(btn.dataset.more), rows = content.querySelector("[data-file-rows]");
-    if (!r.ok || !btn.isConnected) return;
+    if (!btn.isConnected) return;
+    if (!r.ok) { say(`That didn't work (error ${r.status}). Reload the page and try again.`, "error"); return; }
     const at = rows.children.length, focused = document.activeElement === btn;
     window.Rows.show(rows, r.text, { append: true, plain: true, prepare: (part) => paint(part) });
     const next = r.headers.get("X-Next"), label = btn.querySelector("[data-more-label]");
@@ -915,7 +917,8 @@
   }
   async function moreRowsOfFolders(btn) {
     const r = await ask(btn.dataset.moreDirs), li = btn.closest("li");
-    if (!r.ok || !li.isConnected) return;
+    if (!li.isConnected) return;
+    if (!r.ok) { say(`That didn't work (error ${r.status}). Reload the page and try again.`, "error"); return; }
     const tpl = document.createElement("template"), focused = li.contains(document.activeElement);
     tpl.innerHTML = r.text;
     const added = [...tpl.content.children];
@@ -973,6 +976,7 @@
     const kept = JSON.parse(sessionStorage.getItem("files:picked") || "null");
     if (kept) { kept.keys.forEach((k) => picked.keys.add(k)); kept.folders.forEach((f) => picked.folders.add(f)); }
   } catch (e) { /* nothing kept */ }
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith("files-folder:")).forEach((k) => sessionStorage.removeItem(k)); } catch (e) { /* folders kept by version 4.13 and older: they could take all the room */ }
   showTree();
   changed();
   const was = history.state || {};
