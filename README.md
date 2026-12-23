@@ -180,6 +180,8 @@ docker compose pull
 docker compose up -d
 ```
 
+The newest release's image is also rebuilt under the same version when its system or Python packages have updates (checked weekly), so run these two commands now and then even without a new release.
+
 <details>
 <summary><b>Native (Setup A) and Docker + native encoding (Setup C)</b></summary>
 

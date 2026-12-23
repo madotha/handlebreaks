@@ -1,0 +1,66 @@
+# Keeps the published image's system packages, Python and Python packages up to date between
+# releases. Once a week it looks for updates the newest release's image doesn't have yet. If
+# there are any, it runs docker.yml on that release's tag again, which builds the same code
+# with the current packages, tests it and publishes it under the same tags. Without updates
+# nothing is published. Started by hand it does the same.
+name: Refresh image
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"     # Mondays, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write     # start docker.yml
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - id: release
+        run: echo "tag=$(gh release view --json tagName --jq .tagName)" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+
+      - name: Look for updates
+        id: updates
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          image="$IMAGE:${TAG#v}"
+          base=$(awk '$1 == "FROM" {b = $2} END {print b}' Dockerfile)
+          docker pull -q "$image"
+          docker pull -q "$base"
+          # Debian packages with a newer version (what the Dockerfile's apt-get upgrade installs)
+          docker run --rm -u 0 --entrypoint sh "$image" -c \
+            'apt-get update -qq -o APT::Update::Error-Mode=any && apt-get -s upgrade' > apt.txt
+          { grep '^Inst ' apt.txt || true; } > updates.txt
+          # Python and its packages: what the image has, and what a build would install today
+          docker run --rm --entrypoint python3 "$image" -c '
+          import platform, importlib.metadata as m
+          print("python", platform.python_version())
+          for d in m.distributions(): print(d.metadata["Name"].lower(), d.version)' | sort > has.txt
+          docker run --rm -v "$PWD/requirements.txt:/r.txt:ro" "$base" sh -c '
+          python3 -c "import platform; print(\"python\", platform.python_version())"
+          pip install -q --disable-pip-version-check --root-user-action=ignore --dry-run --report /tmp/r.json -r /r.txt >&2
+          python3 -c "
+          import json
+          for i in json.load(open(\"/tmp/r.json\"))[\"install\"]: print(i[\"metadata\"][\"name\"].lower(), i[\"metadata\"][\"version\"])"' | sort > new.txt
+          grep -q '^flask ' new.txt      # the list is complete, not cut off by an error
+          comm -13 has.txt new.txt >> updates.txt
+          cat updates.txt
+          count=$(wc -l < updates.txt | tr -d ' ')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          { echo "$image: $count updates"; echo '```'; cat updates.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and publish the release's image again
+        if: steps.updates.outputs.count != '0'
+        run: gh workflow run docker.yml --ref "${{ steps.release.outputs.tag }}"
