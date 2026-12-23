@@ -3625,7 +3625,6 @@ def live_status():
 
 
 BULK_REPLACE_MAX = replacelist.MAX_FILES        # files per replace or rename
-check_replaces = replacelist.check              # also what the REST API checks
 delete_encodes = replacelist.delete_encodes     # also what the REST API calls
 LEFT_OUT_SHOWN = 100                            # names shown per reason a chosen file isn't in the list
 

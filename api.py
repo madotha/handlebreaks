@@ -1508,14 +1508,12 @@ def replace_start():
         pairs.append((it["key"], name.strip()))
         keep = it.get("keep_original", default_keep)
         keeps.append(keep if isinstance(keep, bool) else default_keep)
-    errors, jobs = ui.check_replaces(pairs)
+    errors, jobs = ui.replacelist.start_direct([(k, n, keep) for (k, n), keep in zip(pairs, keeps)])
     if errors:
         raise APIError(422, "validation_failed", "Nothing was started; fix these items.",
                        items=[{"key": k, "reason": v} for k, v in errors.items()])
-    out = []
-    for (key, enc_name, name), keep in zip(jobs, keeps):
-        out.append({"key": key, "id": enc.request_replace(key, enc_name, name, keep), "new_name": name,
-                    "keep_original": keep})
+    out = [{"key": key, "id": job, "new_name": name, "keep_original": keep}
+           for (job, key), (_, name), keep in zip(jobs, pairs, keeps)]
     audit("started replaces", len(out))
     resp = ui.app.make_response({"jobs": out})
     resp.status_code = 202

@@ -230,9 +230,21 @@ def panel_list_stays_its_own():
     put(enc.ENCODES_FILE, f"2026-01-01 10:00\t{keys[0]}\tp\trf20\n")
     twin = "share1/Twin/Mine.h264.mkv"
     enc.save_files({k: {"key": k, "size": 8, "mtime": 1.0, "status": "waiting", "video_codec": "h264", "width": 1, "height": 1,
-                        "duration": 1, "bitrate": 1, "probed_at": "x", "probe_error": None} for k in (keys[0], twin)})
+                        "duration": 1, "bitrate": 1, "probed_at": "x", "probe_error": None} for k in (*keys, twin)})
     made = replacelist.create("me", [(twin, 8, replacelist.encodes(OUT)["mine.h264"])])
     check(not started(replacelist.start(made, [(twin, "Mine.x265.mkv")], True)), "another file's encode was accepted")
+    # the REST API, without a list: the same checks, and all or none
+    good, before = (keys[1], "Other.x265.mkv", True), set(enc.REPLACE_DIR.glob("*.json"))
+    put(MOVIES / "Other/Taken.x265.mkv", "other")
+    for bad in ((twin, "Mine.x265.mkv", True), (keys[1], "Taken.x265.mkv", True), (keys[1], "Again.x265.mkv", True)):
+        errors, jobs = replacelist.start_direct([bad] if bad[1].startswith("Taken") else [good, bad])
+        check(list(errors)[-1:] == [bad[0]] and not jobs and set(enc.REPLACE_DIR.glob("*.json")) == before, f"the API accepted {bad}")
+    (MOVIES / "Other/Other.h264.mkv").rename(MOVIES / "Other/away")
+    check(replacelist.start_direct([good])[0], "the API accepted an original that is gone")
+    (MOVIES / "Other/away").rename(MOVIES / "Other/Other.h264.mkv")
+    errors, jobs = replacelist.start_direct([good])
+    check(not errors and len(jobs) == 1, f"the API refused a valid replace: {errors}")
+    enc.cancel_replace(jobs[0][0])
     enc.ENCODES_FILE.unlink()
 
 

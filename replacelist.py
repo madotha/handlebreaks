@@ -9,10 +9,11 @@ every row again and creates either a job for each of them or none at all.
 What keeps files safe here:
 - A list belongs to the session that opened it (owner) and holds keys from the database with their
   encodes from the output folder. Only its files can be replaced with it, with the very encode shown.
-- check() is what the REST API uses too. start() adds what only the panel checks: the encode and the
+- check() needs only the database and the output folder. start() adds the rest: the encode and the
   original are still the files shown, the encode wasn't made from another file, and no file with the
   new name is in the folder. An encode ffprobe couldn't read (it may be damaged) or hasn't read yet
-  only replaces an original that is kept. The worker checks again (encoding.replace_one()).
+  only replaces an original that is kept. start_direct() is the same for the REST API, which has
+  no list and doesn't probe. The worker checks again (encoding.replace_one()).
 - The library is only read, by a thread per share that nobody waits for longer than DISK_WAIT, so a
   share that hangs holds up neither the panel nor any other request. Tracks of files in the library
   are read only after their folder answered; a share where one such read takes too long gets no more.
@@ -690,6 +691,37 @@ def _replace_problems(made, pairs, disk, keep):
         if problem:
             errors[key] = problem
     return errors
+
+
+def start_direct(items):
+    """The REST API's replace, without a list: [(key, new name, keep the original)]. Checks what the
+    panel checks, except whether ffprobe can read the encode (the API doesn't probe). Returns
+    ({key: problem}, []) or ({}, [(job id, key)]): a job for each, or none."""
+    pairs = [(k, n) for k, n, _ in items]
+    sizes = dict(in_database({k for k, _ in pairs}, "key, size"))
+    disk = look([(k, n) for k, n in pairs if k in sizes])       # outside the lock: may take a while
+    made = made_from()
+    others = {k for (k,) in in_database({made[stem_of(k)] for k in sizes if stem_of(k) in made})}
+    with _START:
+        errors, jobs = check(pairs)
+        shared, targets = {}, {}
+        for key, encoded, name in jobs:
+            shared.setdefault(encoded, []).append(key)
+            targets.setdefault((key.rsplit("/", 1)[0], same(name)), []).append(key)
+        for key, encoded, name in jobs:
+            if key in errors:
+                continue
+            source, on_disk = made.get(stem_of(key)), disk_problem(disk[key], sizes[key])
+            problem = (other_source(source) if source in others and source != key else
+                       TWO_ORIGINALS if len(shared[encoded]) > 1 else
+                       on_disk[0] if on_disk else
+                       SAME_NAME if len(targets[(key.rsplit("/", 1)[0], same(name))]) > 1 else None)
+            if problem:
+                errors[key] = problem
+        if errors:
+            return errors, []
+        return {}, [(enc.request_replace(key, encoded, name, keep), key)
+                    for (key, encoded, name), (_, _, keep) in zip(jobs, items)]
 
 
 def _rename_problems(made, pairs, disk):
