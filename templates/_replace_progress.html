@@ -1,15 +1,16 @@
-{# Progress of all ongoing replaces (static/replaceprogress.js, /replace/progress); hidden while there are none #}
+{# Progress of all ongoing replaces and renames (static/replaceprogress.js, /replace/progress); closed while there are none #}
 {% from "_icons.html" import icon %}
-<div class="rp" data-rp data-url="{{ url_for('replace_progress_json') }}" data-cancel-url="{{ url_for('replace_cancel') }}" data-csrf="{{ csrf_token() }}" role="status" aria-live="polite" hidden>
+<div class="fold rp-fold" data-rp-fold><div><section class="rp" data-rp data-url="{{ url_for('replace_progress_json') }}" data-cancel-url="{{ url_for('replace_cancel') }}" data-csrf="{{ csrf_token() }}" aria-label="Replaces in progress">
   <div class="rp-line">
-    <span class="rp-icon" data-rp-icon aria-hidden="true">{{ icon('refresh') }}</span>
-    <span class="rp-label" data-rp-label></span>
-    <span class="rp-meter">
-      <span class="rp-bar" aria-hidden="true"><span class="rp-seg rp-done" data-rp-seg="done"></span><span class="rp-seg rp-checking" data-rp-seg="checking"></span><span class="rp-seg rp-failed" data-rp-seg="failed"></span></span>
-      <span class="rp-plex" data-rp-plex></span>
+    <span class="rp-icon" aria-hidden="true"><span class="rp-busy">{{ icon('refresh') }}</span><span class="rp-ok">{{ icon('check') }}</span><span class="rp-bad">{{ icon('alert') }}</span></span>
+    <span class="rp-mid"><strong class="rp-label" data-rp-label role="status"></strong>
+    <span class="rp-counts" data-rp-counts></span>
+    <span class="rp-bar" aria-hidden="true"><span class="rp-seg rp-done" data-rp-seg="done"></span><span class="rp-seg rp-now" data-rp-seg="now"></span><span class="rp-seg rp-failed" data-rp-seg="failed"></span></span>
+    <span class="rp-plex" data-rp-plex></span></span>
+    <span class="rp-buttons">
+      <button type="button" class="secondary" data-rp-cancel-all hidden title="Cancel everything the worker hasn't started yet; nothing is moved">Cancel waiting</button>
+      <button type="button" class="secondary rp-toggle" data-rp-toggle aria-expanded="false" aria-controls="rp-list">{{ icon('chevron') }}Details</button>
     </span>
-    <button type="button" class="rp-toggle rp-cancel-all" data-rp-cancel-all hidden title="Cancel every replace the worker hasn't started yet; nothing is moved">Cancel waiting</button>
-    <button type="button" class="rp-toggle" data-rp-toggle aria-expanded="false">Details</button>
   </div>
-  <ul class="rp-list" data-rp-list hidden></ul>
-</div>
+  <div class="fold" data-rp-details><div><ul class="rp-list" id="rp-list" data-rp-list></ul></div></div>
+</section></div></div>

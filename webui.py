@@ -763,19 +763,18 @@ def _rp_stage(job, where):
 
 
 def _rp_label(job, stage):
-    plex_state = (job.get("plex") or {}).get("state")
-    if stage == "waiting":
-        return "waiting for the worker"
-    if stage == "moving":
-        return "moving the files"
-    if stage == "cancelled":
-        return "cancelled"
+    plex_job, moved = job.get("plex") or {}, "renamed" if job.get("rename") else "moved"
     if stage == "failed":
-        return job.get("message", "failed").removeprefix("Not replaced: ")
+        return re.sub("^Not (replaced|renamed): ", "", job.get("message", "failed"))
+    if stage == "moving":
+        return "renaming" if job.get("rename") else "moving"
+    if stage in ("waiting", "cancelled"):
+        return stage
     if not job.get("synced"):
-        return "moved, updating the list"
-    return {"pending": "Plex: scan in a moment", "scanning": "Plex: checking", "ok": "Plex ✓",
-            "failed": "Plex ✗ " + ((job.get("plex") or {}).get("reason") or ""), "skipped": "Plex ✗ not in a library"}.get(plex_state, "done")
+        return f"{moved} · updating the list"
+    return {"pending": f"{moved} · Plex scans in a moment", "scanning": f"{moved} · Plex is checking", "ok": "done · Plex updated",
+            "failed": "done · not found by Plex" + (f": {plex_job['reason']}" if plex_job.get("reason") else ""),
+            "skipped": "done · not in a Plex library"}.get(plex_job.get("state"), "done")
 
 
 def replace_progress():
@@ -810,8 +809,7 @@ def replace_progress():
             _RP["ended"] = now                  # all settled: summary of the same ids
         counts = {"waiting": 0, "moving": 0, "checking": 0, "done": 0, "failed": 0, "cancelled": 0}
         plex_counts = {"ok": 0, "open": 0, "failed": 0}
-        has_plex = False
-        items = []
+        has_plex, renames, items = False, 0, []
         for i in sorted(_RP["ids"]):
             job = jobs.get(i)
             if job is None:                     # result deleted ("Delete history data…")
@@ -822,10 +820,11 @@ def replace_progress():
             if plex_state:
                 has_plex = True
                 plex_counts["ok" if plex_state == "ok" else "open" if plex_state in ("pending", "scanning") else "failed"] += 1
+            renames += bool(job.get("rename"))
             items.append({"id": i, "name": job.get("new_name") or job["key"].rsplit("/", 1)[-1], "stage": stage,
-                          "label": _rp_label(job, stage)})
+                          "plex": plex_state, "label": _rp_label(job, stage)})
         result = {"active": bool(open_ids), "finished": bool(items) and not open_ids,
-                  "total": len(items), **counts, "plex": plex_counts if has_plex else None, "items": items}
+                  "total": len(items), **counts, "renames": renames, "plex": plex_counts if has_plex else None, "items": items}
         _RP.update(stamp=stamp, last=result)
         return result
 
@@ -3627,6 +3626,7 @@ def live_status():
 
 BULK_REPLACE_MAX = replacelist.MAX_FILES        # files per replace or rename
 check_replaces = replacelist.check              # also what the REST API checks
+delete_encodes = replacelist.delete_encodes     # also what the REST API calls
 LEFT_OUT_SHOWN = 100                            # names shown per reason a chosen file isn't in the list
 
 
@@ -3671,8 +3671,7 @@ def replace_list():
     answer = {"id": made.id, "chosen": len(keys) + len(unknown), "all": bool(request.form.get("all")), "shares": enc.SHARE_NAMES,
               "languages": enc.languages_on(), "items": [dict(replacelist.public(i), size=i["size"], encoded=i["encoded"], enc_size=i["enc_size"])
                         for i in made.items.values()],
-              "left_out": [{"reason": reason, "count": len(ks), "files": [enc.short(k) for k in ks[:LEFT_OUT_SHOWN]]}
-                           for reason, ks in out if ks]}
+              "left_out": [left_out(reason, ks) for reason, ks in out if ks]}
     if request.form.get("one") and len(chosen) == 1:
         answer["about"] = replace_facts(chosen[0], encoded[replacelist.stem_of(chosen[0])])
     return answer
@@ -3705,7 +3704,15 @@ def replace_list_changes(list_id):
         if item["video"]:
             codec, width, height = item["video"]
             item["video"] = [t for t in (codec_name(codec), res_label(width, height)) if t]
+    if isinstance(made, replacelist.RenameList):
+        found["left_out"] = [left_out(replacelist.NOT_LISTED[state], ks, names=not found["busy"])
+                             for state, ks in replacelist.not_listed(made)]
     return found
+
+
+def left_out(reason, keys, names=True):
+    """Chosen files that aren't in a list of the panel, for one reason."""
+    return {"reason": reason, "count": len(keys), "files": [enc.short(k) for k in keys[:LEFT_OUT_SHOWN]] if names else []}
 
 
 def sent_names():
@@ -3723,137 +3730,68 @@ def replace_list_check(list_id):
 
 @app.route("/replace/list/<list_id>/start", methods=["POST"])
 def replace_list_start(list_id):
-    """Replace files of the list (key and new_name lists in the same order). Every row is checked
-    again; with any problem nothing is started (errors per key)."""
+    """Replace or rename files of the list (key and new_name lists in the same order). Every row is
+    checked again; with any problem nothing is started (errors per key)."""
     made, error = list_answer(list_id)
     if error:
         return error
+    if isinstance(made, replacelist.RenameList) and not enc.languages_on():
+        return {"error": LANGUAGES_OFF}, 400
     result = replacelist.start(made, sent_names() or [], bool(request.form.get("keep_original")))
     if "jobs" not in result:
         return result, 400
     return {"started": len(result["jobs"])}
 
 
-RENAME_PROBE_MAX = 1000                         # files probed per "Fix language tags…"
+LANGUAGES_OFF = "Turn on the language tag under Settings → Replace first."
 
 
-def rename_blockers():
-    """{key: reason} of files whose name must not change now: an open replace, waiting or
-    encoding in the queue (the worker reads them by name), or an encode awaiting review
-    (it's matched to the original by name)."""
-    encoded = enc.encoded_files(enc.first_existing(enc.ENCODED_CANDIDATES))
-    out = {k: "Being replaced." for k in enc.pending_replaces()}
-    out.update({k: "In the queue." for k in enc.pending_keys()})
-    return out, encoded
-
-
-@app.route("/rename/preview", methods=["POST"])
-def rename_preview():
-    """Files of the selection whose language tag doesn't match their audio tracks (JSON), each
-    with the corrected name (RENAME_LANGUAGES must be on). The tracks are read from the
-    library with ffprobe, at most RENAME_PROBE_MAX files per request."""
+@app.route("/rename/list", methods=["POST"])
+def rename_list():
+    """Open a list for "Fix language tags…" (JSON) from the chosen files (key) and folders (folder, with
+    the filters sent along). Answers at once: the tracks are read from the library in the background,
+    and the files whose tag doesn't match follow from replace_list_changes(). At most
+    replacelist.MAX_READ files are read; after=<key> goes on behind that file."""
     if not enc.languages_on():
-        return {"error": "Turn on the language tag under Settings → Replace first."}, 400
+        return {"error": LANGUAGES_OFF}, 400
     if not enc.FFPROBE:
         return {"error": "ffprobe isn't installed, so the audio tracks can't be read."}, 400
     form = request.form
-    keys, _, _ = select_files(form.getlist("key"), [f.strip("/") for f in form.getlist("folder")], file_filters(form))
-    blocked, encoded = rename_blockers()
-    skipped = sum(1 for k in keys if k in blocked or Path(k).stem.lower() in encoded)
-    keys = [k for k in keys if k not in blocked and Path(k).stem.lower() not in encoded]
-    probed, keys = keys[:RENAME_PROBE_MAX], keys[RENAME_PROBE_MAX:]
-    roots = {p: enc.first_existing(c) for p, c in enc.ROOT_CANDIDATES.items()}
-
-    def look(key):
-        root = roots.get(key.split("/", 1)[0])
-        return enc.probe_tracks(root / key.split("/", 1)[1]) if root else {"error": "Share not reachable."}
-    with ThreadPoolExecutor(enc.PROBE_WORKERS) as pool:
-        found = list(pool.map(look, probed))
-    items, unknown, same = [], 0, 0
-    for key, tracks in zip(probed, found):
-        name = key.rsplit("/", 1)[-1]
-        tag, note = enc.language_tag(tracks)
-        if tag is None:
-            unknown += 1
-            continue
-        new = enc.apply_language(Path(name).stem, tag) + Path(name).suffix
-        if new == name:
-            same += 1
-        elif len(items) < BULK_REPLACE_MAX:
-            items.append({"key": key, "short": enc.short(key), "original": name, "suggested": new, "languages": note})
-    n = len(items)
-    parts = [f"{n:,} file{'' if n == 1 else 's'} with a language tag that doesn't match the audio." if n
-             else "No file of the selection needs a different language tag."]
-    if same:
-        parts.append(f"{same:,} already match.")
-    if unknown:
-        parts.append(f"{unknown:,} without a language on their audio tracks stay as they are.")
-    if skipped:
-        parts.append(f"{skipped:,} in the queue, being replaced or with an encode awaiting review are left out.")
-    if keys:
-        parts.append(f"Only the first {RENAME_PROBE_MAX:,} files were checked; run it again for the rest.")
-    if n >= BULK_REPLACE_MAX:
-        parts.append(f"At most {BULK_REPLACE_MAX} at a time.")
-    return {"items": items, "summary": " ".join(parts), "left_out": 0, "limit": BULK_REPLACE_MAX}
-
-
-@app.route("/rename/bulk", methods=["POST"])
-def rename_bulk():
-    """Rename several files of the library (key and new_name lists in the same order), e.g. to
-    fix their language tag. All rows are checked first; with any problem nothing is started."""
-    if not enc.languages_on():
-        return {"error": "Turn on the language tag under Settings → Replace first."}, 400
-    keys, names = request.form.getlist("key"), [n.strip() for n in request.form.getlist("new_name")]
-    if not keys or len(keys) != len(names) or len(keys) > BULK_REPLACE_MAX:
-        return {"error": "Nothing to rename."}, 400
-    known, _, _ = select_files(keys, [], {})
-    blocked, encoded = rename_blockers()
-    roots = {p: enc.first_existing(c) for p, c in enc.ROOT_CANDIDATES.items()}
-    errors, targets = {}, set()
-    for key, name in zip(keys, names):
-        root = roots.get(key.split("/", 1)[0])
-        folder = key.rsplit("/", 1)[0]
-        problem = ("Unknown file. Scan again and retry." if key not in known else
-                   blocked.get(key) or
-                   ("Its encode is awaiting review: replace it first." if Path(key).stem.lower() in encoded else None) or
-                   enc.check_new_name(name, key.rsplit("/", 1)[-1]) or
-                   ("Same name as another file in this list." if (folder, name.lower()) in targets else None) or
-                   ("A file with this name already exists in the folder." if root and name != key.rsplit("/", 1)[-1]
-                    and (root / key.split("/", 1)[1]).with_name(name).exists() else None))
-        if problem:
-            errors[key] = problem
-        targets.add((folder, name.lower()))
-    if errors:
-        return {"errors": errors}, 400
-    return {"jobs": [{"key": k, "status_url": url_for("replace_state", job_id=enc.request_rename(k, n))}
-                     for k, n in zip(keys, names)]}
+    keys, unknown, _ = select_files(form.getlist("key"), [f.strip("/") for f in form.getlist("folder")], file_filters(form))
+    order = {k: natural(k) for k in keys}
+    keys.sort(key=order.get)
+    if form.get("after"):
+        keys, unknown = [k for k in keys if order[k] > natural(form["after"])], []
+    blocked = replacelist.rename_blockers(keys)
+    free = [k for k in keys if k not in blocked]
+    chosen, rest = free[:replacelist.MAX_READ], free[replacelist.MAX_READ:]
+    made = replacelist.create_rename(session["csrf"], chosen)
+    out = {}
+    for k in keys:
+        if k in blocked:
+            out.setdefault(blocked[k][0], []).append(k)
+    out["no longer in the list of files (scan again)"] = unknown
+    return {"id": made.id, "chosen": len(keys) + len(unknown), "total": len(chosen), "shares": enc.SHARE_NAMES, "items": [],
+            "more": {"count": len(rest), "after": chosen[-1]} if rest else None,
+            "left_out": [left_out(reason, ks) for reason, ks in out.items() if ks]}
 
 
 @app.route("/replace/progress")
 def replace_progress_json():
-    """The replaces of the progress bar or, with list=, those started from a list of the Replace panel."""
+    """The replaces and renames of the progress bar or, with list=, those started from a list of the panel."""
     if "list" not in request.args:
         return replace_progress()
     made, error = list_answer(request.args["list"])
     return error or list_progress(made.jobs or [])
 
 
-@app.route("/replace/<job_id>")
-def replace_state(job_id):
-    st = enc.replace_status(job_id)
-    if st.get("state") == "done" and not st.get("synced"):
-        if sync_replaces():
-            st["synced"] = True
-        else:
-            st["message"] += " The list updates once the running scan is finished."
-    return st
-
-
 @app.route("/replace/cancel", methods=["POST"])
 def replace_cancel():
-    """Cancel replace jobs the worker hasn't started: the given job ids (id), those started from a
-    list of the Replace panel (list), or with all=1 every waiting one. With json=1 the answer is JSON (progress bar), otherwise the page is
-    shown again."""
+    """Cancel replace and rename jobs the worker hasn't started: the given job ids (id), those started
+    from a list of the panel (list), or with all=1 every waiting one. With json=1 the answer is JSON
+    (progress bar), otherwise the page is shown again."""
+    waiting = _rp_jobs(enc.REPLACE_DIR)
+    renames = {i for i, (job, _) in waiting.items() if job.get("rename")}
     ids = None if request.form.get("all") else request.form.getlist("id")
     if request.form.get("list"):
         made, error = list_answer(request.form["list"])
@@ -3864,7 +3802,8 @@ def replace_cancel():
         done, late = 0, 0
     else:
         done, late = enc.cancel_replaces(ids=ids)
-    msg = (f"{done:,} replace{'' if done == 1 else 's'} cancelled; no file was moved." if done
+    word = "rename" if renames and (len(renames) == len(waiting) if ids is None else set(ids) <= renames) else "replace"
+    msg = (f"{done:,} {word}{'' if done == 1 else 's'} cancelled; no file was {'renamed' if word == 'rename' else 'moved'}." if done
            else "Nothing cancelled.")
     if late:
         msg += (f" {late:,} had already been started by the worker and can't be cancelled any more.")
@@ -3874,67 +3813,59 @@ def replace_cancel():
     return safe_next(url_for("status", view="review"))
 
 
-def delete_encodes(keys, requeue=False, preset=None):
-    """Delete the finished encodes of these files (web UI and API); with requeue queue them again
-    (preset None = the share's). Files with a pending replace or in the queue are left out.
-    Returns {"deleted": keys, "freed": bytes, "queued": keys, "skipped": [(key, reason)]}."""
-    with closing(db()) as con:
-        marks = ", ".join("?" * len(keys))
-        known = {k for (k,) in con.execute(f"SELECT key FROM files WHERE key IN ({marks})", keys)} if keys else set()
-    encoded = enc.encoded_files(enc.first_existing(enc.ENCODED_CANDIDATES))
-    replacing, pending = enc.pending_replaces(), enc.pending_keys()
-    names, skipped = {}, []
-    for k in keys:
-        name = encoded.get(Path(k).stem.lower())
-        reason = ("unknown_key" if k not in known else "replace_pending" if k in replacing else
-                  "queued" if k in pending else "no_encode" if not name else None)
-        if reason:
-            skipped.append((k, reason))
-        else:
-            names[k] = name
-    deleted = enc.delete_encoded(names.values())
-    gone = [k for k, n in names.items() if n in deleted]
-    skipped += [(k, "no_encode") for k, n in names.items() if n not in deleted]
-    queued = []
-    if gone and requeue:
-        queued = enc.write_batch(gone, preset)
-        enc.unwait([k for k in gone if k not in queued])
-    elif gone:
-        enc.unwait(gone)
-    return {"deleted": gone, "freed": sum(deleted.values()), "queued": list(queued), "skipped": skipped}
+DELETE_LEFT = {"unknown_key": "no longer in the list of files", "replace_pending": "being replaced", "queued": "in the queue",
+               "no_encode": "without an encode in the output folder", "changed": "with another encode than the one shown"}      # in the answer: "Left out: 2 being replaced, …"
+DELETE_BLOCKED = {"unknown_key": "Not in the list of files any more. Scan again.", "no_encode": "It has no encode in the output folder.",
+                  "replace_pending": "Can't be deleted: it is being replaced with this encode.", "queued": "Can't be deleted: the file is in the queue."}
+
+
+@app.route("/encodes/list", methods=["POST"])
+def encodes_list():
+    """The finished encodes of these files (key values) for the delete panel (JSON): size, preset and a
+    mark that tells them from a later encode; those that must not be deleted with the reason."""
+    keys = list(dict.fromkeys(request.form.getlist("key")))
+    try:
+        now = replacelist.encodes(enc.first_existing(enc.ENCODED_CANDIDATES))
+    except OSError:
+        now = {}
+    blocked, used = replacelist.delete_blockers(keys, now), enc.encode_presets()
+    items = []
+    for key in sorted(keys, key=natural):
+        encode = now.get(replacelist.stem_of(key))
+        items.append({"key": key, "where": entry_parts(key)[0], "encoded": encode[0] if encode else None, "size": encode[1] if encode else 0,
+                      "mark": replacelist.encode_mark(encode) if encode else "", "preset": presets.name_of(used[key]) if used.get(key) else None,
+                      "blocked": DELETE_BLOCKED.get(blocked.get(key))})
+    return {"items": items}
 
 
 @app.route("/encodes/delete", methods=["POST"])
 def encodes_delete():
-    """Permanently delete the finished encodes of the selected files (key values) from the
-    output folder; with requeue=1 queue the files again, with the chosen preset (preset, ""
-    = the share's preset). Files with a pending replace or already in the queue are left out."""
-    keys = list(dict.fromkeys(request.form.getlist("key")))
+    """Permanently delete the finished encodes of these files (key values, each with the mark of
+    encodes_list() in the same order) from the output folder; with requeue=1 queue the files again,
+    with the chosen preset (preset, "" = the share's preset). Files with a pending replace, already
+    in the queue or with another encode than the one shown are left out. Answers JSON."""
+    keys, marks = request.form.getlist("key"), request.form.getlist("mark")
     requeue = request.form.get("requeue") == "1"
     preset = request.form.get("preset", "").strip() or None
-    as_json = bool(request.form.get("json"))       # the Files page reloads only the folder
 
-    def back(msg, kind):
-        if as_json:
-            return {"ok": kind != "error", "message": msg, "kind": kind}, 200 if kind != "error" else 400
-        flash(msg, kind)
-        return safe_next(url_for("status", view="review"))
+    def answer(msg, kind, **more):
+        return {"ok": kind != "error", "message": msg, "kind": kind, **more}, 200 if kind != "error" else 400
     if requeue and preset and not presets.exists(preset):
-        return back("Unknown preset.", "error")
-    if not keys:
-        return back("No entries selected.", "error")
-    res = delete_encodes(keys, requeue, preset)
-    gone, queued = res["deleted"], res["queued"]
-    left = len(res["skipped"])
-    if not gone:
-        return back("Nothing deleted: no finished encode found for the selected files (or they are being "
-                    "replaced or are already in the queue).", "error")
-    msg = f"{len(gone):,} encode{'' if len(gone) == 1 else 's'} deleted, {fmt_size(res['freed'])} freed."
+        return answer("Unknown preset. Nothing was deleted.", "error")
+    if not keys or len(keys) != len(marks):
+        return answer("No encodes selected.", "error")
+    res = delete_encodes(keys, requeue, preset, seen=dict(zip(keys, marks)))
+    reasons = Counter(DELETE_LEFT[reason] for _, reason in res["skipped"])
+    left = ", ".join(f"{n:,} {reason}" for reason, n in reasons.items())
+    if not res["deleted"]:
+        return answer(f"Nothing was deleted: {left}.", "error")
+    n, queued = res["encodes"], res["queued"]
+    msg = f"{n:,} encode{'' if n == 1 else 's'} deleted, {fmt_size(res['freed'])} freed."
     if requeue:
-        msg += f" {len(queued):,} file(s) queued again {preset_phrase(queued, preset)}."
+        msg += f" {len(queued):,} file{'' if len(queued) == 1 else 's'} queued again {preset_phrase(queued, preset)}."
     if left:
-        msg += f" {left:,} left out (no encode in the output folder, a replace pending, or already queued)."
-    return back(msg, "warn" if left else "ok")
+        msg += f" Left out: {left}."
+    return answer(msg, "warn" if left else "ok", deleted=res["deleted"])
 
 
 @app.route("/status")

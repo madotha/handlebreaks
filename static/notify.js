@@ -1,13 +1,13 @@
 // Notifications: polls /events (webui.events()) and shows new ones as popups in the corner,
 // each with a link to where it happened and a close button. They hide after NOTIFY_SECONDS
-// (a bar at the bottom runs down until then; hovering the popups or focusing one holds them; errors may
-// stay until closed). The last id seen is shared by all tabs in localStorage, so an event pops
+// (a bar at the bottom runs down until then; hovering the popups, focusing one or an open dialog or
+// side panel, which covers them, holds them; errors may stay until closed). The last id seen is shared by all tabs in localStorage, so an event pops
 // up once even with several pages open, and moving to another page doesn't lose what came in
 // meanwhile. The popups on screen are kept per tab in sessionStorage with their time left, so
 // the next page or a reload shows them again where they were. When more come than fit, the
-// oldest wait hidden behind a "+N more" chip (their time bar only starts once they show);
-// the chip shows them all (and fewer again), and a waiting one moves up whenever one on screen
-// goes. "Clear all notifications" below the popups closes every one, waiting ones too.
+// oldest wait hidden, counted by the "+N more" button below the popups (their time bar only starts
+// once they show); it shows them all in a list that scrolls (and fewer again), and a waiting one comes
+// in whenever one on screen goes. "Clear all notifications", always at the bottom, closes every one.
 (function () {
   const box = document.querySelector("[data-toasts]");
   if (!box) return;
@@ -23,16 +23,17 @@
 
   // Popups on screen: element -> {ev, total (seconds, 0 = until closed)}
   const open = new Map();
+  const list = document.createElement("div");       // the popups, the newest at the bottom
+  list.className = "toast-list";
   const more = document.createElement("button");    // "+N more": popups waiting for room
   more.type = "button";
   more.className = "toast-more";
   more.hidden = true;
-  box.prepend(more);
   let expanded = false;                             // the chip was clicked: show all
   more.addEventListener("click", () => {
     expanded = !expanded;
     layout();
-    box.scrollTop = box.scrollHeight;               // the newest stay in view
+    list.scrollTop = list.scrollHeight;             // the newest stay in view
   });
   const clear = document.createElement("button");   // always the last one, below the popups
   clear.type = "button";
@@ -40,10 +41,10 @@
   clear.textContent = "Clear all notifications";
   clear.setAttribute("aria-live", "off");           // not read out with every first popup
   clear.hidden = true;
-  box.append(clear);
-  clear.addEventListener("click", () => [...open.keys()].forEach(dismiss));   // oldest first: no waiting one flashes up
+  box.append(list, more, clear);
+  clear.addEventListener("click", () => [...open.keys()].forEach((t) => dismiss(t)));   // oldest first: no waiting one flashes up
   function layout() {
-    const live = [...box.querySelectorAll(".toast:not(.leaving)")];
+    const live = [...list.querySelectorAll(".toast:not(.leaving)")];
     if (live.length <= max()) expanded = false;
     const waiting = expanded ? 0 : live.length - max();
     live.forEach((t, i) => { t.hidden = i < waiting; });   // the oldest wait; a hidden one's bar doesn't run
@@ -93,8 +94,12 @@
     return s;
   }
 
-  function dismiss(t) {
+  function dismiss(t, byKey) {
     if (t.classList.contains("leaving")) return;
+    if (byKey === true) {                           // closed with the keyboard: on to the next one
+      const all = [...list.querySelectorAll(".toast:not(.leaving, [hidden])")], at = all.indexOf(t), next = all[at + 1] || all[at - 1];
+      if (next) next.querySelector("button").focus({ preventScroll: true });
+    }
     open.delete(t);
     save();
     t.classList.add("leaving");
@@ -126,10 +131,11 @@
     close.setAttribute("aria-label", "Close");
     close.dataset.tip = "Close";
     close.append(icon("close"));
-    close.addEventListener("click", () => dismiss(t));
+    close.addEventListener("click", (e) => dismiss(t, e.detail === 0));
     actions.append(go, close);
     t.append(mark, body, actions);
-    clear.before(t);
+    const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+    list.append(t);
     open.set(t, { ev, total });
 
     if (total) {
@@ -143,6 +149,7 @@
       t.append(bar);
     }
     layout();
+    if (atEnd) list.scrollTop = list.scrollHeight;
     save();
   }
 
@@ -275,7 +282,7 @@
   window.addEventListener("pageshow", (e) => {      // back/forward cache: the popups may have changed meanwhile
     if (!e.persisted) return;
     open.clear();
-    box.replaceChildren(more, clear);
+    list.replaceChildren();
     layout();
     restore();
   });

@@ -1907,7 +1907,7 @@ def _run_replace_jobs():
             if info:
                 result["plex"] = info
         except Exception as e:
-            result = dict(job, state="failed", message=f"Not replaced: {e}", finished=now_str())
+            result = dict(job, state="failed", message=f"Not {'renamed' if job.get('rename') else 'replaced'}: {e}", finished=now_str())
         print(f"{now_str()} replace {job['key']}: {result['message']}")
         # the result is written right away, so a job never runs twice
         write_text_atomic(REPLACE_DONE / path.name, json.dumps(result, ensure_ascii=False))

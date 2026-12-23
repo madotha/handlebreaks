@@ -45,7 +45,7 @@
   --dur-swap: 0ms; --ease-swap: steps(1, end); --swap-away: none;
   --dur-bar: 120ms; --ease-bar: steps(3, end); --toast-from: 1;
   --dur-panel: 180ms; --ease-panel: steps(4, end); --dur-panel-out: 0ms; --ease-panel-out: steps(1, end);
-  --panel-away: none; --panel-away-left: none; --panel-away-opacity: 1; --dialog-away: none;
+  --panel-away: none; --panel-away-left: none; --panel-away-opacity: 1;
   --dur-progress: 0ms; --dur-flash: 0ms;
 }
 @keyframes menu-roll { from { clip-path: inset(0 -4px 100% 0); } to { clip-path: inset(0 -4px -4px 0); } }
@@ -112,7 +112,7 @@
   & .icon-btn.icon-lg:hover:not(:disabled) { background: var(--face); box-shadow: var(--out); }
   & .icon-btn:active:not(:disabled) { box-shadow: var(--thin-in); }
   & .icon-btn.icon-lg:active:not(:disabled) { box-shadow: var(--pressed); }
-  & .link-btn, & .info-btn, & .rp-toggle, & .rp-cancel { box-shadow: none; background: none; }
+  & .link-btn, & .info-btn { box-shadow: none; background: none; }
   & .info-btn { color: var(--navy); }
 
   /* ─── Fields: sunken white; checkboxes and radios drawn the old way ─── */
@@ -145,10 +145,10 @@
   & .tooltip { background: #ffffe1; color: #000; border: 1px solid #000; border-radius: 0; box-shadow: none; font-weight: 400; }
   & .empty { background: #fff; border: 0; box-shadow: var(--in); }
   /* Popups are small windows; their timer is a segmented progress bar */
-  & .toast { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); padding-bottom: 1rem; }
-  & .toast-bar { left: 4px; right: 4px; bottom: 4px; height: 6px; opacity: 1;
-    background: repeating-linear-gradient(90deg, var(--navy) 0 6px, transparent 6px 8px); }
-  & .toast-more { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--out); }
+  & .toast { border: 0; border-radius: 0; box-shadow: var(--out), 2px 2px 0 rgb(0 0 0 / .35); padding-bottom: 1.1rem; }
+  & .toast-error { box-shadow: var(--out), 0 0 0 1px var(--err), 3px 3px 0 rgb(0 0 0 / .35); }
+  & .toast-bar { left: 4px; right: 4px; bottom: 4px; height: 6px; background: repeating-linear-gradient(90deg, var(--navy) 0 6px, transparent 6px 8px); }
+  & .toast-more { border: 0; border-radius: 0; background: var(--face); box-shadow: var(--out), 2px 2px 0 rgb(0 0 0 / .35); }
   & .toasts .toast-more:hover { background: var(--face); }
 
   /* ─── Surfaces: panels are group boxes, cards raised ─── */
@@ -160,6 +160,7 @@
   & .card .label, & th, & .fun-fact-label, & .side-group, & .col-menu-title, & .range-head, & .fp-group legend { text-transform: none; letter-spacing: 0; }
   & fieldset { border: 1px solid var(--shade); border-radius: 0; box-shadow: var(--etched); }
   & .segmented, & .swatches, & .theme-picker, & .check-list, & .fp-group { box-shadow: none; }
+  & .de-then { border: 0; box-shadow: none; }
   & .badge, & .codec, & .status, & .result, & .qstate, & .pill, & .tab-count, & .nav-badge, & .filter-chip, & .sort-chip { border-radius: 0; }
   & .codec, & .status, & .result, & .qstate, & .badge { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
   & .qstate-removed { box-shadow: none; }
@@ -173,12 +174,12 @@
   & .meter > span.viz-single { background: repeating-linear-gradient(90deg, var(--navy) 0 8px, transparent 8px 10px); }
   & .meter > span.viz-other { background: repeating-linear-gradient(90deg, #c00000 0 8px, transparent 8px 10px); }
   & .now-step .meter { height: 14px; }
-  & .rp-bar { border-radius: 0; height: 9px; box-shadow: var(--thin-in); padding: 1px; background: #fff; }
+  & .rp-bar { border-radius: 0; height: 14px; box-shadow: var(--thin-in); padding: 2px; background: #fff; }
   & .opt-bar { height: 8px; }
   & .opt-bar > span { border-radius: 0; }
 
   /* ─── Tables: white list views, column headers are buttons, ticked rows highlighted ─── */
-  & .table-wrap, & .bulk-list { background: #fff; box-shadow: var(--in); padding: 2px; border: 0; border-radius: 0; }
+  & .table-wrap { background: #fff; box-shadow: var(--in); padding: 2px; border: 0; border-radius: 0; }
   & th { color: #000; font-weight: 700; font-size: .8rem; background: var(--face); box-shadow: var(--out); border-bottom: 0; }
   & thead th { border-bottom: 0; }
   & td { border-bottom: 1px dotted #c0c0c0; }
@@ -251,9 +252,8 @@
   & .review { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
 
   /* ─── Windows: dialogs, ⓘ panels and menus get a title bar ─── */
-  & .replace-dialog, & .side-panel, & .info-pop, & .col-menu-panel, & .float-bar { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
-  & .replace-dialog { padding: 1.4rem 1.5rem; }
-  & :is(.replace-dialog, .side-panel)::backdrop { background: rgb(0 0 0 / .25); }
+  & .side-panel, & .info-pop, & .col-menu-panel, & .float-bar { background: var(--face); border: 0; border-radius: 0; box-shadow: var(--out), var(--shadow-pop); }
+  & .side-panel::backdrop { background: rgb(0 0 0 / .25); }
   & .sp-head { margin: 3px 3px 0; padding: calc(.3rem + env(safe-area-inset-top)) .4rem .3rem .6rem; background: var(--title); color: #fff; }
   & .side-panel .sp-head h2 { font-size: .9375rem; }
   & .sp-head .icon-btn { width: 1.6rem; height: 1.45rem; min-height: 0; font-size: .95rem; color: #000; }
@@ -269,8 +269,6 @@
   & .menu-item, & button.menu-item { border-radius: 0; box-shadow: none; background: none; font-weight: 400; color: #000; }
   & .menu-item .i { color: inherit; }
   & .menu-item:hover, & button.menu-item:hover:not(:disabled) { background: var(--navy); color: #fff; }
-  & .replace-dialog > form > h2:first-of-type, & .replace-dialog > h2:first-child { margin: calc(-1.4rem + 3px) calc(-1.5rem + 3px) 1rem; padding: .3rem .55rem;
-    background: var(--title); color: #fff; font-size: .9rem; }
   & .info-pop-head { margin: calc(-.75rem + 3px) calc(-.9rem + 3px) .5rem; padding: .2rem .25rem .2rem .5rem; background: var(--title); color: #fff; }
   & .info-pop-head .icon-btn { margin: 0; width: 1.15rem; height: 1rem; color: #000; background: var(--face); box-shadow: var(--out); }
   & .col-menu > summary { font-weight: 400; border-radius: 0; border: 0; background: var(--face); box-shadow: var(--out); }
@@ -324,9 +322,8 @@
     & .tabbar a[aria-current] { color: #000; font-weight: 700; box-shadow: var(--pressed); background: var(--dither); }
     & .side-panel:not([data-phone="full"]):not([data-size="full"]) .sp-head { padding-top: .3rem; }
     & .sp-head .icon-btn { width: 2.75rem; height: 2.4rem; }
-    & .replace-dialog, & .side-panel { border-radius: 0; }
-    & .replace-dialog > form > h2:first-of-type, & .replace-dialog > h2:first-child { margin: calc(-1.1rem + 3px) calc(-1rem + 3px) 1rem; }
-    & .folder-view { background: none; border: 0; box-shadow: none; }
+    & .side-panel { border-radius: 0; }
+      & .folder-view { background: none; border: 0; box-shadow: none; }
     & .fr-list, & .files-level { margin-inline: 0; }
     & .fr-row { padding-inline: .5rem; }
     & .fv-crumbs { display: block; }              /* the title bar has no room for the name beside the arrow back */

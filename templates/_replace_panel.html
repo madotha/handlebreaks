@@ -1,5 +1,5 @@
 {# The Replace panel (static/replacepanel.js), Files and Status pages: one original (sheet on phones), a few, or
-   hundreds by folder; afterwards the progress of the replaces it started. #}
+   hundreds by folder; afterwards the progress of the replaces it started. Also "Fix language tags…" (Files). #}
 {% from "_side_panel.html" import side_panel %}
 {% from "_info.html" import info %}
 {% from "_icons.html" import icon %}
@@ -17,8 +17,12 @@
       <p class="hero-overall" data-rpl-sub>&nbsp;</p>
     </section>
     <div class="rpl-about" data-rpl-about>
-      <p class="rpl-count" data-rpl-count aria-live="polite"></p>
-      <p class="muted small" data-rpl-left-line hidden><span></span> <button type="button" class="link-btn" data-rpl-left-toggle aria-expanded="false"></button></p>
+      <div class="head-line"><p class="rpl-count" data-rpl-count aria-live="polite"></p><span data-rpl-tags-info hidden>{% call info("Fix language tags", "Replacing-Originals#language-tag") %}
+        <p>Reads the audio tracks of the chosen files and lists those whose name has another language tag, with the corrected name. The tags are set under <a href="{{ url_for('settings', section='replace') }}">Settings → Replace</a>.</p>
+        <p>Only the language words change. Subtitle files named after a video are renamed with it.</p>
+        <p>Files in the queue, being replaced or with an encode awaiting review are left out.</p>
+      {% endcall %}</span></div>
+      <p class="muted small" data-rpl-left-line hidden><span></span> <button type="button" class="link-btn" data-rpl-left-toggle aria-expanded="false"></button> <button type="button" class="link-btn" data-rpl-more hidden></button></p>
       <p class="muted small rpl-names" data-rpl-names><span class="meter" aria-hidden="true"><span style="width: 0"></span></span><span data-rpl-names-text></span></p>
       <p class="small rpl-unread" data-rpl-unread hidden><span></span> <button type="button" class="link-btn" data-rpl-unread-show>Show</button></p>
     </div>
@@ -65,4 +69,4 @@
   <button type="button" class="secondary" data-panel-close data-rpl-close>Cancel</button>
 {% endif %}
 {% endcall %}
-<script type="application/json" id="replace-urls">{{ {'list': url_for('replace_list'), 'progress': url_for('replace_progress_json'), 'cancel': url_for('replace_cancel'), 'csrf': csrf_token()}|tojson }}</script>
+<script type="application/json" id="replace-urls">{{ {'list': url_for('replace_list'), 'rename': url_for('rename_list'), 'progress': url_for('replace_progress_json'), 'cancel': url_for('replace_cancel'), 'csrf': csrf_token()}|tojson }}</script>

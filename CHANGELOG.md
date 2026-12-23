@@ -23,8 +23,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Replace panel: files and folders can be left out, chosen files that can't be replaced are named with the reason, and one file has buttons for the previous and next one. Afterwards it shows how the replaces go, cancels the waiting ones and opens failed ones again.
 - Before anything is replaced, the web UI also checks that no file with the new name is in the folder, that the original and the encode are still the ones shown and that the share can be reached. It refuses an encode that was made from another file with the same name, and marks encodes that ffprobe can't read: they may be damaged and only replace an original that is kept.
 - Replace panel: one button leaves out all files that can't be replaced (original gone, share not reachable, encode unreadable …) and takes them back in.
+- **Fix language tags…** uses the same panel: it opens at once, shows how many files have been read and which need no change, and fills in the corrected names meanwhile. Files can be left out, names edited and checked while typing, and the renames cancelled. A share that hangs or can't be reached doesn't hold up the others, and selections of more than 1,000 files can be read on with one button.
+- **Delete encode** opens a panel that lists the encodes with folder, preset and size, says which ones can't be deleted and why, and lets you leave out single files. Its button names what will happen and to how many encodes.
+- The bar with the progress of replaces also shows renames as such, with the number done, moving, waiting and failed, and a state per file.
 
 ### Changed
+- Notifications have a new look in all three themes; **+N more** is below them, above **Clear all notifications**. Their time stands still while a panel covers them.
+- After deleting encodes, the files left out stay ticked. The message names the reason for everything that was left out.
 - New layout: the pages are in a sidebar at the left instead of a header, on narrower windows a slim bar of icons, on phones a floating bar at the bottom. Each page has a large title with its buttons beside it. Modern has new colors, larger rounded cards and clearer borders around fields and buttons; Retro and Millennium keep their look in the new layout.
 - On phones the theme button is on the **Settings** page.
 - Files: queueing a ticked folder leaves out files that are already optimized, unless **Also encode the N already optimized** in **Review** is ticked. Files you tick yourself are always queued. The API and the command line work as before.
@@ -35,6 +40,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Status → History shows the codec by default and says **Plex updated**, **Plex checking** or **Plex not updated** instead of symbols. Sorting the queue by preset uses the share's preset where none was chosen.
 
 ### Fixed
+- Deleting an encode no longer removes one that is just replacing another file of the same name, or one that was encoded again after the list was shown.
+- A failed rename said "Not replaced" in its message.
+- The keyboard focus in the details of the replace progress got lost with every update.
 - Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
 - Replacing or renaming exactly 500 files at once failed without a message.
 - Files: during the first scan of a library, the page could fail to load.

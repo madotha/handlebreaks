@@ -236,6 +236,65 @@ def panel_list_stays_its_own():
     enc.ENCODES_FILE.unlink()
 
 
+def panel_renames_all_or_nothing():
+    """Language tags: only files the list found a name for, all of them or none; subtitles go along."""
+    keys, _ = panel_list(["A", "B", "C"])
+    for f in OUT.glob("*.mkv"):
+        f.unlink()
+    put(MOVIES / "A/A.h264.de.srt", "subtitle")
+    probe, enc.probe_tracks = enc.probe_tracks, lambda path: {"error": None, "subs": [], "audio": [
+        {"lang": lang, "commentary": False} for lang in ("ger", "eng")]} if path.name[0] != "C" else {"error": "broken"}
+    made = replacelist.create_rename("me", keys)
+    until = time.time() + 20
+    while (now := replacelist.changes(made))["busy"] and time.time() < until:
+        time.sleep(.05)
+    enc.probe_tracks = probe
+    names = {i["key"]: i["name"] for i in now["items"]}
+    check(list(names) == keys[:2] and "german.dl" in names[keys[0]], f"{names}")
+    check(replacelist.not_listed(made) == [("error", [keys[2]])], replacelist.not_listed(made))
+    check(not replacelist.get(made.id, "you"), "another session got the list")
+    good, encode = (keys[0], names[keys[0]]), OUT / "B.h264.mkv"
+
+    def refused(row, what):
+        check(not started(replacelist.start(made, [good, row])), what)
+    refused((keys[2], "C.german.mkv"), "a file the list found no name for")
+    refused(("share1/D/D.mkv", "D.german.mkv"), "a file outside the list")
+    refused((keys[1], "B.h264.mkv"), "the name it has")
+    refused((keys[1], "../A/B.mkv"), "a path")
+    taken = put(MOVIES / "B/Taken.mkv", "other")
+    refused((keys[1], taken.name), "a name that is taken")
+    put(encode, "encode")
+    refused((keys[1], names[keys[1]]), "a file whose encode awaits review")
+    encode.unlink()
+    job = enc.request_rename(keys[1], "B.other.mkv")
+    check("errors" in replacelist.start(made, [good, (keys[1], names[keys[1]])]), "a file with an open job")
+    enc.cancel_replace(job)
+    check(started(replacelist.start(made, [good])), "a valid file was refused")
+    replace_jobs()
+    check(sorted(f.name for f in (MOVIES / "A").iterdir()) == ["A.german.dl.h264.de.srt", "A.german.dl.h264.mkv"]
+          and taken.read_text() == "other", [f.name for f in (MOVIES / "A").iterdir()])
+
+
+def deleting_encodes_checks_each():
+    """Only the encode that was shown is deleted; one that is being replaced or whose file is queued stays."""
+    keys, _ = panel_list(["Gone", "Newer", "Replaced", "Queued"])
+    seen = {k: replacelist.encode_mark(e) for k in keys for e in [replacelist.encodes(OUT)[replacelist.stem_of(k)]]}
+    put(OUT / "Newer.h264.mkv", "a newer encode")
+    put(MOVIES / "Twin/Replaced.h264.mkv", "original")      # the same name elsewhere: it is the encode being replaced with
+    twin = "share1/Twin/Replaced.h264.mkv"
+    enc.save_files({k: {"key": k, "size": 8, "mtime": 1.0, "status": "waiting", "video_codec": "h264", "width": 1, "height": 1,
+                        "duration": 1, "bitrate": 1, "probed_at": "x", "probe_error": None} for k in (*keys, twin)})
+    job = enc.request_replace(keys[2], "Replaced.h264.mkv", "Replaced.x265.mkv")
+    batch = put(enc.QUEUE_DIR / "batch-0-test.txt", keys[3] + "\n")
+    done = replacelist.delete_encodes([*keys, twin, "share1/../outside.mkv"], seen={**seen, twin: seen[keys[2]]})
+    check(done["deleted"] == keys[:1] and dict(done["skipped"]) == {keys[1]: "changed", keys[2]: "replace_pending", twin: "replace_pending",
+          keys[3]: "queued", "share1/../outside.mkv": "unknown_key"}, done)
+    check(sorted(f.name[0] for f in OUT.glob("*.mkv")) == ["N", "Q", "R"], "the wrong encode was deleted")
+    check(all((MOVIES / k.split("/", 1)[1]).exists() for k in keys), "an original was deleted")
+    batch.unlink()
+    enc.cancel_replace(job)
+
+
 # ─── Queue and worker (real encodes) ───────────────────────────────────────────
 def clip(path, seconds, size="320x240"):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -310,7 +369,7 @@ def stopping_requeues():
 
 TESTS = [replace_never_overwrites, replace_rolls_back, replace_stays_in_the_share, deleting_stays_in_its_folder,
          replace_new_name, replace_same_name, cancelled_replace_moves_nothing, panel_replaces_all_or_nothing,
-         panel_list_stays_its_own, stopping_requeues, queue_runs]
+         panel_list_stays_its_own, panel_renames_all_or_nothing, deleting_encodes_checks_each, stopping_requeues, queue_runs]
 
 
 def main():

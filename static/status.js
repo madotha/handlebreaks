@@ -76,7 +76,7 @@
   }
 
   // ─── Messages ──────────────────────────────────────────────────────────────
-  const say = window.Rows.message($("[data-replace-msg]"));
+  const say = window.pageSay = window.Rows.message($("[data-replace-msg]"));
 
   // Permanent deletes (Kept originals tab) ask first: how many files and how much space
   const gb = window.Rows.size;
@@ -194,6 +194,12 @@
       matching = false;
       hiddenKeys.clear();
       boxes().forEach((c) => { c.checked = false; });
+      updateSelection();
+    };
+    t.untick = (keys) => {
+      const gone = new Set(keys);
+      keys.forEach((k) => hiddenKeys.delete(k));
+      boxes().forEach((c) => { if (gone.has(c.value)) c.checked = false; });
       updateSelection();
     };
     function renderMatching(ticked, all) {
@@ -419,10 +425,10 @@
       busyForms.delete(form);
     }
   });
-  // "Delete the encode" (static/deleteencode.js) sends its dialog itself
+  // The delete panel (static/deleteencode.js) sends its form itself; ticks of files it left out stay
   window.onEncodeDeleted = (result) => {
     say(result.message, result.kind);
-    if (result.ok) T.clearSelection();
+    T.untick(result.deleted);
     poll(true);
   };
 

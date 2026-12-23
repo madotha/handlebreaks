@@ -25,7 +25,7 @@
   const filterForm = $("[data-filter-form]"), search = $("[data-files-search]");
   const csrf = form.querySelector('input[name="csrf"]').value;
   let state = JSON.parse($("#files-state").textContent);        // webui.files_page() "state"
-  const say = window.Rows.message($("[data-page-msg]"));
+  const say = window.pageSay = window.Rows.message($("[data-page-msg]"));
   const num = (n) => n.toLocaleString();
   const files = (n) => `${num(n)} file${n === 1 ? "" : "s"}`;
   const above = (path) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
@@ -361,13 +361,13 @@
       delete queueBtn.dataset.busy;
     }
   });
-  // "Replace selected…" (static/replacepanel.js) and "Fix language tags…" (static/renametags.js) get the same selection
-  const bulk = (dialog) => () => {
+  // "Replace selected…" and "Fix language tags…" (both static/replacepanel.js) get the same selection
+  const bulk = (action) => () => {
     const what = snapshot();
-    dialog().open(selectionBody(), { say, done: () => { used(what); return refresh(); } });
+    window.ReplacePanel[action](selectionBody(), { say, done: () => { used(what); return refresh(); } });
   };
-  $("[data-bulk-replace]").addEventListener("click", bulk(() => window.ReplacePanel));
-  if ($("[data-bulk-rename]")) $("[data-bulk-rename]").addEventListener("click", bulk(() => window.BulkRename));
+  $("[data-bulk-replace]").addEventListener("click", bulk("open"));
+  if ($("[data-bulk-rename]")) $("[data-bulk-rename]").addEventListener("click", bulk("rename"));
 
   // ─── Showing an address ────────────────────────────────────────────────────
   const shownUrl = () => location.pathname + location.search;
@@ -950,10 +950,7 @@
   // files being replaced follow the progress bar (static/replaceprogress.js) once a file was moved, failed …
   window.ReplacePanel.attach(content, { say, done: refresh });
   document.addEventListener("replaceprogress", (e) => { if (e.detail.moved) refresh(); });
-  window.onEncodeDeleted = (res) => {
-    say(res.message, res.kind === "error" ? "error" : "ok");
-    if (res.ok) refresh();
-  };
+  window.onEncodeDeleted = (res) => { say(res.message, res.kind); refresh(); };
 
   // ─── Start ─────────────────────────────────────────────────────────────────
   // Where the folder pane and the filter form are at this width

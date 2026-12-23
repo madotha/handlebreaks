@@ -1,0 +1,29 @@
+{# Panel of the bin in a row and "Delete selected…" (static/deleteencode.js), Status and Files pages: delete
+   finished encodes, optionally queueing the files again with another preset. #}
+{% from "_side_panel.html" import side_panel %}
+{% call(part) side_panel('delete-panel', 'Delete the encode') %}
+{% if part == 'body' %}
+  <p class="muted" data-de-what aria-live="polite"></p>
+  <ul class="de-list" data-de-list></ul>
+  <button type="button" class="link-btn de-more" data-de-more hidden></button>
+  <fieldset class="de-then" data-de-then>
+    <legend class="sr-only">After deleting</legend>
+    <label class="check"><input type="radio" name="de-requeue" value="0" checked> <span>Delete only (offered again on the Files page)</span></label>
+    <label class="check"><input type="radio" name="de-requeue" value="1" data-de-requeue> <span>Delete and encode again</span></label>
+  </fieldset>
+  <div class="fold" data-de-preset-field><div class="de-preset">
+    <label for="de-preset">Preset for the new encode</label>
+    <select id="de-preset" data-de-preset data-share-presets="{{ share_presets_json() }}">
+      <option value="" data-share-preset>Share's preset</option>
+      {% for pid, name in preset_list %}<option value="{{ pid }}">{{ name }}</option>{% endfor %}
+    </select>
+    <p class="hint">The files go to the end of the queue.</p>
+  </div></div>
+{% else %}
+  <p class="rpl-msg is-bad" data-de-msg></p>
+  <p class="rpl-msg is-bad" data-de-error role="alert" hidden></p>
+  <button type="button" class="danger" data-de-ok disabled>Delete the encode</button>
+  <button type="button" class="secondary" data-panel-close>Cancel</button>
+{% endif %}
+{% endcall %}
+<script type="application/json" id="delete-urls">{{ {'list': url_for('encodes_list'), 'delete': url_for('encodes_delete'), 'csrf': csrf_token()}|tojson }}</script>

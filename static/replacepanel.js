@@ -1,10 +1,13 @@
 // The Replace panel (templates/_replace_panel.html, replacelist.py), Files and Status pages: replaces the
-// originals of one file up to several hundred with their finished encodes.
+// originals of one file up to several hundred with their finished encodes. The same panel does "Fix
+// language tags…" (S.rename): the server reads the audio tracks of the chosen files in the library, and
+// a row appears for each one whose tag doesn't match, with the corrected name.
 //
 //   ReplacePanel.attach(root, {say, done})   "Replace…" buttons in root: <button data-replace data-key data-original data-encoded>
 //   ReplacePanel.open(body, {say, done})     body: URLSearchParams or FormData with key/folder values (and filters), or all=1
+//   ReplacePanel.rename(body, {say, done})   language tags; body as above, without all
 //
-// The server makes a list (POST /replace/list) that is shown at once; suggested names and problems on the
+// The server makes a list (POST /replace/list, /rename/list) that is shown at once; suggested names and problems on the
 // disk follow (GET /replace/list/<id>, only what changed), while names can be edited already. Everything
 // shown lives in S.items; the rows only show it, 50 at a time. What is sent is exactly what the rows hold:
 // a file whose name isn't there yet is never sent, the button says so. The server checks every row again
@@ -12,8 +15,8 @@
 // done() is called as soon as jobs exist, so the page can show "Replacing…".
 (function () {
   // Name fields grow with the name, so all of it is visible; they still act like one line (Enter calls
-  // onEnter, pasted line breaks are dropped). Also used by static/renametags.js.
-  window.nameField = function (field, onEnter) {
+  // onEnter, pasted line breaks are dropped).
+  const nameField = (field, onEnter) => {
     const fit = () => { field.style.height = "auto"; field.style.height = field.scrollHeight + 2 + "px"; };
     field.addEventListener("input", () => {
       if (/[\r\n]/.test(field.value)) field.value = field.value.replace(/[\r\n]+/g, "");
@@ -30,7 +33,13 @@
   const PAGE = 50, WIDE_FROM = 12, FOLDERS_FROM = 100, PHONE = matchMedia("(max-width: 720px)");
   const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|mpg|mpeg|webm|flv|vob|divx)$/i;
   const INCOMPLETE = "Reading the encode…";
-  const LOST = "The server can't be reached. Nothing was replaced. Try again.";
+  const LOST = "The server can't be reached. Nothing was changed. Try again.";
+  const WORDS = {
+    replace: { title: "Replace originals", verb: "Replace", doing: "Replacing", done: "replaced", file: "original", job: "replace",
+      now: "Moving now", stays: ". Its encode stays in Awaiting review." },
+    rename: { title: "Fix language tags", verb: "Rename", doing: "Renaming", done: "renamed", file: "file", job: "rename",
+      now: "Renaming now", stays: ". It keeps its name." },
+  };
   let S = null;                                     // the open list, null while the panel is closed
   const drafts = new Map();                         // edited names of single files, kept while going through a list
 
@@ -76,12 +85,12 @@
   }
   function takeOver(item, raw) {
     if (raw.name !== null) item.stem = raw.name.slice(0, -item.ext.length);
-    return Object.assign(item, { problem: raw.problem, kind: raw.kind, warn: raw.warn, unread: raw.unread, languages: raw.languages, video: raw.video });
+    return Object.assign(item, { pos: raw.at === undefined ? item.i : raw.at, problem: raw.problem, kind: raw.kind, warn: raw.warn, unread: raw.unread, languages: raw.languages, video: raw.video });
   }
   // Without the originals kept, only encodes that ffprobe could read may go (the server checks it too).
   // unread: true = it couldn't, null = not read yet
   const DAMAGED = "ffprobe couldn't read this encode, it may be damaged. Leave it out, or keep the originals.";
-  const keeps = () => $("keep").checked;
+  const keeps = () => S.rename || $("keep").checked;
   const isReady = (it) => nameOf(it) !== null && (keeps() || it.unread !== null);
   const nameOf = (it) => (it.edited !== null ? it.edited : it.stem);
   const isEdited = (it) => it.edited !== null && it.edited !== it.stem;
@@ -97,6 +106,7 @@
     if (!name.trim() || /[/\0]/.test(name) || name.startsWith(".")) return "Enter a file name without folders.";
     if (VIDEO.test(name)) return `The name must end with ${it.ext} (the container of the encoded file).`;
     if (new TextEncoder().encode(name.trim() + it.ext).length > 255) return "The name is too long.";
+    if (S.rename && name.trim() + it.ext === it.file) return "The name is the one the file has now. Change it, or leave the file out.";
     return it.taken[name.trim()] || (it.edited === null && it.kind === "name" ? it.problem : null);
   }
   // Sets trouble = {text, kind} of every row; kind "file" can only be solved by leaving the file out
@@ -109,7 +119,7 @@
       if (it.sent) it.trouble = { text: it.sent, kind: "file" };      // the server's answer to the last try
       else if (it.kind === "file" && it.problem) it.trouble = { text: it.problem, kind: "file" };
       else {
-        add(encodes, it.encoded, it);
+        if (!S.rename) add(encodes, it.encoded, it);
         if (it.unread && !keeps()) it.trouble = { text: S.single ? "ffprobe couldn't read this encode, it may be damaged. It can only replace the original if the original is kept." : DAMAGED, kind: "file", unread: true };
       }
       if (nameOf(it) === null) return;
@@ -130,10 +140,10 @@
     li.dataset.i = it.i;
     const box = make("input", "rr-check");
     box.type = "checkbox";
-    box.setAttribute("aria-label", `Replace ${it.file}`);
+    box.setAttribute("aria-label", `${S.words.verb} ${it.file}`);
     const place = make("span", "rr-where"), old = breakable(make("span", "rr-old"), it.file);
     place.textContent = S.grouped && S.tab === "all" && !S.query ? where(it.key).slice(it.group.name.length).replace(/^ › /, "") : where(it.key);
-    li.append(box, place, old, make("div", "rr-new"), make("span", "rr-size", `${it.size ? size(it.size) : "–"} → ${size(it.encSize)}`), make("span", "rr-saved"));
+    li.append(box, place, old, make("div", "rr-new"), make("span", "rr-size", S.rename ? "" : `${it.size ? size(it.size) : "–"} → ${size(it.encSize)}`), make("span", "rr-saved"));
     li.title = it.key;
     fill(li, it);
     return li;
@@ -145,7 +155,7 @@
     li.classList.toggle("is-out", it.out);
     li.classList.toggle("has-problem", !!t);
     const saved = it.size - it.encSize;
-    setText(li.querySelector(".rr-saved"), it.out || !it.size ? "" : (saved < 0 ? "−" : "") + size(Math.abs(saved)));
+    setText(li.querySelector(".rr-saved"), it.out || !it.size || S.rename ? "" : (saved < 0 ? "−" : "") + size(Math.abs(saved)));
     const mode = it.out ? "out" : it.editing || (t && t.kind === "name") ? "field" : nameOf(it) === null ? "wait" : "text";
     if (cell.dataset.mode !== mode || (mode === "text" && li.shownName !== nameOf(it))) {
       const focused = cell.contains(document.activeElement);
@@ -172,7 +182,7 @@
       setText(p.lastElementChild, text);
     });
   }
-  const outPart = () => [make("span", "rr-out", "Left out"), make("span", "rr-out-more", ". Its encode stays in Awaiting review.")];
+  const outPart = () => [make("span", "rr-out", "Left out"), make("span", "rr-out-more", S.words.stays)];
   const waitPart = (it) => {
     const b = make("button", "rr-name rr-wait");
     b.type = "button";
@@ -196,7 +206,7 @@
     field.setAttribute("autocapitalize", "off");
     field.setAttribute("aria-label", `New name of ${it.file}`);
     field.setAttribute("aria-describedby", `rr-p-${it.i}`);
-    field.fit = window.nameField(field, () => leaveField(it, true));
+    field.fit = nameField(field, () => leaveField(it, true));
     box.append(field, make("span", "", it.ext));
     return [box];
   };
@@ -272,8 +282,9 @@
   };
   function chosenRows() {
     const words = S.query.toLowerCase().split(/\s+/).filter(Boolean);
-    return S.items.filter((it) => matches[S.tab](it)
+    const found = S.items.filter((it) => matches[S.tab](it)
       && words.every((w) => (where(it.key) + "/" + it.file + "/" + (nameOf(it) || "")).toLowerCase().includes(w)));
+    return S.rename ? found.sort((a, b) => a.pos - b.pos) : found;      // (in the order they were read)
   }
   const listOf = (items) => { const ul = make("ul", "rr-list"); ul.append(...items.map(row)); return ul; };
   function moreButton(left, text, more) {
@@ -299,12 +310,30 @@
       if (fresh) S.shown = PAGE;
       box.innerHTML = HEAD;
       box.append(listOf(items.slice(0, S.shown)));
-      if (!items.length) box.replaceChildren(make("p", "list-empty", { problem: "No name needs a change.", edited: "No name was edited.", out: "Nothing is left out." }[S.query ? "" : S.tab] || "No file matches."));
+      if (!items.length && S.reading && !S.items.length) box.replaceChildren(...skeleton());
+      else if (!items.length) box.replaceChildren(make("p", "list-empty", { problem: "No name needs a change.", edited: "No name was edited.", out: "Nothing is left out." }[S.query ? "" : S.tab] || "No file matches."));
       const foot = moreRow(items);
       if (foot) box.append(foot);
     }
     fitFields(box);
     if (fresh) window.Motion.swap(box);
+  }
+  // Rows for files read just now take their places among the others, which stay as they are
+  function addRows() {
+    const ul = $("list").querySelector(".rr-list"), items = chosenRows();
+    if (!ul) { renderList(); return; }
+    S.rows = items;
+    window.Motion.move(ul, () => {
+      const have = new Map([...ul.children].map((li) => [Number(li.dataset.i), li]));
+      let at = ul.firstElementChild;
+      items.slice(0, S.shown).forEach((it) => {
+        const li = have.get(it.i) || row(it);
+        if (li === at) at = at.nextElementSibling; else { ul.insertBefore(li, at); fitFields(li); }
+      });
+      while (at) { const next = at.nextElementSibling; if (!at.contains(document.activeElement)) at.remove(); at = next; }
+    });
+    const foot = $("list").querySelector(".rr-foot"), now = moreRow(items);
+    if (foot && now) foot.replaceWith(now); else if (now) $("list").append(now);
   }
   const fitFields = (box) => box.querySelectorAll("textarea").forEach((f) => f.fit && f.fit());
   function moreRow(items) {
@@ -397,22 +426,32 @@
     bigNumber(to > from ? "Replacing needs more space" : "Replacing saves", from - to, from ? `${pct} % ${to > from ? "larger" : "smaller"}: ${size(from)} → ${size(to)}` : " ");
   }
 
+  function renderFound() {                          // language tags: how far the reading is
+    const n = S.items.length;
+    setText($("label"), "Language tags to fix");
+    setText($("number"), num(n));
+    setText($("unit"), n === 1 ? "file" : "files");
+    setText($("sub"), S.reading ? `${num(S.total - S.reading)} of ${plural(S.total, "file")} read` : `${plural(S.total, "file")} read`);
+    show($("meter"), S.reading);
+    $("meter").firstElementChild.style.width = `${100 * (S.total - S.reading) / Math.max(S.total, 1)}%`;
+  }
+
   // Everything that depends on the items; rows on the page are brought up to date
   function changed() {
     if (!S || S.stage !== "edit") return;
     judge();
     const take = S.items.filter((it) => !it.out), ready = take.filter(isReady);
     const wrong = take.filter((it) => it.trouble), stuck = wrong.filter((it) => it.trouble.kind === "file");
-    const open = take.length - ready.length;
+    const open = S.rename ? S.reading : take.length - ready.length;
     S.send = ready;
     S.wrong = wrong;
-    renderSaved(take);
+    if (S.rename) renderFound(); else renderSaved(take);
     const ok = $("ok"), msg = $("msg");
-    show(ok, S.items.length);
+    show(ok, S.items.length || S.reading);
     if (S.single) renderSingle(S.items[0]);
     else {
-      setText(panel.querySelector("[data-panel-title]"), S.items.length ? (S.items.length < WIDE_FROM && take.length ? `Replace ${plural(take.length, "original")}` : "Replace originals") : "Replace originals");
-      setText($("count"), S.items.length < WIDE_FROM ? `${num(take.length)} of ${num(S.items.length)} chosen` : `${num(take.length)} of ${plural(S.items.length, "original")} will be replaced`);
+      setText(panel.querySelector("[data-panel-title]"), !S.rename && S.items.length < WIDE_FROM && take.length ? `Replace ${plural(take.length, "original")}` : S.words.title);
+      setText($("count"), S.rename ? (S.items.length ? `${num(take.length)} of ${plural(S.items.length, "file")} will be renamed` : "Reading the audio tracks…") : S.items.length < WIDE_FROM ? `${num(take.length)} of ${num(S.items.length)} chosen` : `${num(take.length)} of ${plural(S.items.length, "original")} will be replaced`);
       const count = { all: S.items.length, problem: wrong.length, edited: S.items.filter(isEdited).length, out: S.items.length - take.length };
       panel.querySelectorAll("[data-rpl-tab]").forEach((b) => {
         const n = b.querySelector(".tab-count");
@@ -427,24 +466,26 @@
       if (S.grouped) $("list").querySelectorAll(":scope > .rg").forEach((box) => fillFolder(box, S.groups.get(box.dataset.group)));
     }
     // The button says what will happen: only files with a name go, and only when every name is valid
-    const label = S.single ? "Move and replace" : open && ready.length ? `Replace the ${num(ready.length)} ready` : `Replace ${plural(take.length, "original")}`;
+    const label = S.single ? "Move and replace" : S.rename ? (!S.items.length ? "Rename" : open ? `Rename the ${num(take.length)} found` : `Rename ${plural(take.length, "file")}`) : open && ready.length ? `Replace the ${num(ready.length)} ready` : `Replace ${plural(take.length, "original")}`;
     if (!S.busy) setText(ok, label);
     ok.disabled = !!S.busy || !ready.length;
     let text = "", bad = false;
     if (S.fault) { text = S.fault; bad = true; }
     else if (wrong.length && !S.single) {
       const names = wrong.length - stuck.length, one = stuck.length === 1;
-      text = [stuck.length && `${plural(stuck.length, "file")} can't be replaced`, names && `${num(names)} ${names === 1 ? "name needs" : "names need"} a change`].filter(Boolean).join(", ")
-        + `. Nothing is replaced until ${!stuck.length ? "every name is valid" : names ? "that is solved" : `${one ? "it is" : "they are"} left out`}.`;
+      text = [stuck.length && `${plural(stuck.length, "file")} can't be ${S.words.done}`, names && `${num(names)} ${names === 1 ? "name needs" : "names need"} a change`].filter(Boolean).join(", ")
+        + `. Nothing is ${S.words.done} until ${!stuck.length ? "every name is valid" : names ? "that is solved" : `${one ? "it is" : "they are"} left out`}.`;
       bad = true;
+    } else if (S.rename) {
+      if (open && take.length) text = `${plural(open, "file")} ${open === 1 ? "isn't" : "aren't"} read yet and ${open === 1 ? "keeps its name" : "keep their names"} if you don't wait.`;
     } else if (open && !S.single && S.items.length) {
       text = ready.length ? `${plural(open, "encode")} ${open === 1 ? "isn't" : "aren't"} read yet: ${open === 1 ? "that file stays" : "those files stay"} in Awaiting review.` : "Names are being read…";
     } else if (open && ready.length < take.length && nameOf(take[0]) !== null) text = "The encode is still being read.";      // one file, name typed already
     // What no name can solve is left out in one go, and taken back in the same way
     const back = !stuck.length && !S.single && S.dropped ? S.dropped.filter((it) => it.out) : [];
-    if (back.length && !text) text = `${plural(back.length, "file")} left out, ${back.length === 1 ? "its encode stays" : "their encodes stay"} in Awaiting review.`;
+    if (back.length && !text) text = S.rename ? `${plural(back.length, "file")} left out.` : `${plural(back.length, "file")} left out, ${back.length === 1 ? "its encode stays" : "their encodes stay"} in Awaiting review.`;
     show($("drop"), (stuck.length && !S.single) || back.length);
-    if (stuck.length) setText($("drop"), stuck.length === 1 ? "Leave out the one that can't be replaced" : `Leave out the ${num(stuck.length)} that can't be replaced`);
+    if (stuck.length) setText($("drop"), stuck.length === 1 ? `Leave out the one that can't be ${S.words.done}` : `Leave out the ${num(stuck.length)} that can't be ${S.words.done}`);
     else if (back.length) setText($("drop"), back.length === 1 ? "Take it back in" : `Take the ${num(back.length)} back in`);
     S.stuck = stuck;
     setText(msg.firstElementChild, text);
@@ -454,6 +495,12 @@
   }
 
   function renderNames(now) {
+    if (S.rename) {
+      show($("names"), S.items.length);
+      show($("names").querySelector(".meter"), false);
+      setText($("names-text"), now.busy ? "More files may follow. You can edit names meanwhile." : "Names corrected from the audio tracks.");
+      return;
+    }
     const reading = now.ready < now.total;
     show($("names"), !S.single && S.items.length);
     $("names").querySelector(".meter > span").style.width = `${100 * now.ready / Math.max(now.total, 1)}%`;
@@ -494,7 +541,7 @@
     setText($("one-langs"), it.languages || "");
   }
   const oneField = $("one-field").firstElementChild;
-  const fitOne = window.nameField(oneField, () => $("ok").click());
+  const fitOne = nameField(oneField, () => $("ok").click());
   oneField.addEventListener("input", () => {
     if (!S || !S.single || !S.items[0]) return;
     S.fault = "";
@@ -535,8 +582,9 @@
     show($("hero"), true);
     show($("progress"), !edits);
     show($("meter"), !edits);
-    show($("keep-row"), edits);
-    ["tools", "names", "unread", "drop", "left", "left-line", "cancel-waiting", "failed-open", "rest", "slow"].forEach((k) => show($(k), false));
+    show($("keep-row"), edits && !S.rename);
+    show($("tags-info"), edits && S.rename);
+    ["tools", "names", "unread", "drop", "left", "left-line", "more", "cancel-waiting", "failed-open", "rest", "slow"].forEach((k) => show($(k), false));
     show($("ok"), edits);
     if (S.single && !PHONE.matches) $("one").append($("keep-row"));
     else panel.querySelector(".sp-foot").prepend($("keep-row"));      // on a phone always in view
@@ -548,22 +596,24 @@
 
   // o: {say, done, root}; before: an earlier list whose edits are taken over
   async function open(body, o = {}, before = null) {
-    const single = !!o.single;
+    const single = !!o.single, rename = !!o.rename;
     stop();
-    const mine = S = { stage: "edit", opts: o, body, single, root: o.root || null, key: single ? o.single.key : null, items: [], groups: null, shares: {},
+    holdBar(false);
+    const mine = S = { stage: "edit", opts: o, body, single, rename, words: WORDS[rename ? "rename" : "replace"], before, total: 0, reading: 0, root: o.root || null, key: single ? o.single.key : null, items: [], groups: null, shares: {},
       tab: "all", query: "", shown: PAGE, order: o.root ? rowKeys(o.root) : [], unchecked: new Set(), stopper: new AbortController(), fault: "", send: [], wrong: [], rev: 0 };
     if (!before) $("keep").checked = $("keep").defaultChecked;      // KEEP_ORIGINALS
     $("search").value = "";
     $("list").replaceChildren(...(single ? [] : skeleton()));
     panel.querySelectorAll("[data-rpl-tab]").forEach((b) => setTab(b, b.dataset.rplTab === "all"));
+    panel.dataset.mode = rename ? "rename" : "replace";
     reset("edit");
-    bigNumber("Replacing saves", 0, " ");
+    bigNumber(rename ? "Language tags to fix" : "Replacing saves", 0, " ");
     setText($("number"), "–");
     setText($("unit"), "");
-    setText($("count"), "Looking for finished encodes…");
+    setText($("count"), rename ? "Looking for the files…" : "Looking for finished encodes…");
     $("ok").disabled = true;
-    setText($("ok"), single ? "Move and replace" : "Replace");
-    setText(panel.querySelector("[data-panel-title]"), single ? "Replace the original" : "Replace originals");
+    setText($("ok"), single ? "Move and replace" : S.words.verb);
+    setText(panel.querySelector("[data-panel-title]"), single ? "Replace the original" : S.words.title);
     if (single) {                                   // what the page knows already
       const cut = o.single.key.lastIndexOf("/");
       setText($("file").firstElementChild, o.single.where || "");
@@ -577,7 +627,7 @@
     }
     panel.dataset.phone = single ? "sheet" : "full";
     show(panel.querySelector("[data-panel-wide]"), !single);
-    const wanted = single ? "sm" : o.many ? "full" : "md";
+    const wanted = single ? "sm" : o.many && !rename ? "full" : "md";
     if (panel.open) window.SidePanel.resize(panel, wanted);
     else window.SidePanel.open(panel, { size: wanted, focus: single && matchMedia("(hover: hover)").matches && !PHONE.matches ? oneField : panel.querySelector("[data-panel-title]") });
     panel.dataset.baseSize = single ? "sm" : "md";
@@ -586,10 +636,19 @@
     body.set("csrf", urls.csrf);
     if (single) body.set("one", "1");
     const sent = body instanceof FormData ? new URLSearchParams(body) : body;
-    const res = await ask(urls.list, sent, mine.stopper.signal);
+    const res = await ask(rename ? urls.rename : urls.list, sent, mine.stopper.signal);
     if (S !== mine) return;
     if (res.error) { fault(res.error, () => open(body, o, before)); return; }
     Object.assign(S, { id: res.id, shares: res.shares, languages: res.languages, about: res.about, all: res.all });
+    if (rename) {
+      Object.assign(S, { total: res.total, reading: res.total, left: res.left_out, more: res.more, chosen: res.chosen });
+      renderLeftOut(res);
+      if (!res.total) { nothing(res); return; }
+      renderNames({ busy: true });
+      changed();
+      ask4names(0);
+      return;
+    }
     S.items = res.items.map(newItem);
     S.items.forEach((it) => {
       const was = before && before.get(it.key);
@@ -617,9 +676,9 @@
 
   function nothing(res) {
     show($("hero"), false);
-    $("list").replaceChildren(make("p", "list-empty", "None of these files has a finished encode waiting in the output folder."));
+    $("list").replaceChildren(make("p", "list-empty", S.rename ? (S.total ? "None of these files needs another language tag." : "None of these files can be renamed right now.") : "None of these files has a finished encode waiting in the output folder."));
     if (S.single) { show($("one"), false); show($("list"), true); }
-    setText($("count"), "Nothing to replace");
+    setText($("count"), `Nothing to ${S.words.job}`);
     show($("ok"), false);
     show($("keep-row"), false);
     show($("names"), false);
@@ -641,11 +700,14 @@
   // Chosen files that aren't in the list, by reason
   function renderLeftOut(res) {
     const n = res.left_out.reduce((sum, g) => sum + g.count, 0);
-    show($("left-line"), n);
+    show($("left-line"), n || S.more);
     if (S.all && !n) { show($("left-line"), !S.single); setText($("left-line").firstElementChild, `All ${plural(S.items.length, "finished encode")} of the library.`); show($("left-toggle"), false); return; }
-    show($("left-toggle"), n);
-    if (!n) return;
-    setText($("left-line").firstElementChild, `${plural(res.chosen, "file")} chosen. Not in this list: ${res.left_out.map((g) => `${num(g.count)} ${g.reason}`).join(", ")}.`);
+    const named = res.left_out.some((g) => g.files.length);      // (the names follow once all files are read)
+    show($("left-toggle"), named);
+    show($("more"), S.more && !S.reading);
+    if (S.more) setText($("more"), `Read the next ${num(Math.min(S.more.count, 1000))}`);
+    if (!n && !S.more) return;
+    setText($("left-line").firstElementChild, `${plural(res.chosen, "file")} chosen.${n ? " Not in this list: " : ""}${res.left_out.map((g) => `${num(g.count)} ${g.reason}`).join(", ")}${n ? "." : ""}${S.more ? ` ${plural(S.more.count, "more file")} ${S.more.count === 1 ? "isn't" : "aren't"} read yet.` : ""}`);
     S.leftCount = n;
     $("left").replaceChildren(...res.left_out.map((g) => {
       const box = make("div"), ul = make("ul");
@@ -655,6 +717,7 @@
       return box;
     }));
     toggleLeft(false);
+    if (!named) show($("left-toggle"), false);
   }
   function toggleLeft(on) {
     show($("left"), on);
@@ -679,6 +742,7 @@
     if (now.gone) { again(); return; }
     if (now.error) { ask4names(3000); return; }
     S.rev = now.rev;
+    if (S.rename) { found(now); return; }
     const byKey = S.byKey || (S.byKey = new Map(S.items.map((it) => [it.key, it])));
     now.items.forEach((raw) => takeOver(byKey.get(raw.key), raw));
     if (now.items.length) {
@@ -690,13 +754,42 @@
     if (now.busy) ask4names(document.hidden ? 3000 : 400);
   }
 
+  // Language tags: files whose name needs a change, as they are found
+  function found(now) {
+    const byKey = S.byKey || (S.byKey = new Map()), fresh = [];
+    now.items.forEach((raw) => {
+      const have = byKey.get(raw.key), it = takeOver(have || newItem(raw, S.items.length), raw), was = !have && S.before && S.before.get(raw.key);
+      if (have) return;
+      if (was) Object.assign(it, was);
+      byKey.set(raw.key, it);
+      S.items.push(it);
+      fresh.push(it);
+      if (it.edited !== null) checkOnDisk(it);
+    });
+    S.reading = now.total - now.ready;
+    renderLeftOut({ chosen: S.chosen, left_out: now.left_out.concat(S.left) });
+    if (!now.busy && !S.items.length) { nothing({ left_out: now.left_out.concat(S.left) }); return; }
+    show($("tools"), S.items.length >= WIDE_FROM);
+    if (S.items.length >= WIDE_FROM && !S.sized && !$("list").contains(document.activeElement)) {      // room for both names, once
+      S.sized = true;
+      window.SidePanel.resize(panel, "full");
+    }
+    judge();
+    if (fresh.length && (S.tab === "all" || !$("list").contains(document.activeElement))) addRows();
+    else if (!S.items.length && !$("list").firstElementChild) renderList();
+    changed();
+    renderNames(now);
+    if (now.busy) ask4names(document.hidden ? 3000 : 400);
+  }
+
   // The list again with the same files; edited names and files left out stay
   function again(note) {
     const kept = new Map(S.items.filter((it) => it.edited !== null || it.out).map((it) => [it.key, { edited: it.edited, out: it.out }]));
     const body = new URLSearchParams();
     S.items.forEach((it) => body.append("key", it.key));
     const o = S.opts, many = S.items.length >= WIDE_FROM;
-    open(body, { ...o, many }, kept).then(() => { if (S && note) { S.fault = note; changed(); } });
+    if (S.rename && S.before) S.before.forEach((v, k) => { if (!kept.has(k)) kept.set(k, v); });
+    open(S.rename ? S.body : body, { ...o, many }, kept).then(() => { if (S && note) { S.fault = note; changed(); } });
   }
 
   // ─── Working in the panel ──────────────────────────────────────────────────
@@ -755,7 +848,17 @@
   $("prev").addEventListener("click", () => step(-1));
   $("next").addEventListener("click", () => step(1));
   window.addEventListener("resize", () => { if (S && S.stage === "edit") { if (S.single) fitOne(); else fitFields($("list")); } });
-  panel.addEventListener("click", (e) => { if (e.target.closest("[data-panel-wide]")) fitFields($("list")); });
+  panel.addEventListener("click", (e) => { if (e.target.closest("[data-panel-wide]")) { if (S) S.sized = true; fitFields($("list")); } });
+  $("more").addEventListener("click", () => {
+    const n = S.items.filter(isEdited).length;
+    if (n && !confirm(`Go on without renaming? ${n === 1 ? "The name you changed is" : `The ${num(n)} names you changed are`} lost.`)) return;
+    readOn();
+  });
+  function readOn() {                               // language tags: the files after the ones read
+    const body = new URLSearchParams(S.body);
+    if (!S.reading && S.more) body.set("after", S.more.after);
+    open(body, { ...S.opts });
+  }
 
   // The next row that needs a change after the one the focus is in: its folder opens, more rows load
   function goTo(it) {
@@ -774,8 +877,9 @@
   }
   function nextProblem() {
     if (!S.wrong.length) return;
-    const now = itemOf(document.activeElement) || S.lastProblem, after = now ? S.wrong.find((it) => it.i > now.i) : null;
-    S.lastProblem = after || S.wrong[0];
+    const wrong = [...S.wrong].sort((a, b) => a.pos - b.pos);
+    const now = itemOf(document.activeElement) || S.lastProblem, after = now ? wrong.find((it) => it.pos > now.pos) : null;
+    S.lastProblem = after || wrong[0];
     goTo(S.lastProblem);
   }
   $("jump").addEventListener("click", nextProblem);
@@ -810,14 +914,14 @@
     const mine = S, sent = S.send, body = form();
     if (!sent.length) return;
     sent.forEach((it) => { body.append("key", it.key); body.append("new_name", nameOf(it).trim() + it.ext); });
-    if ($("keep").checked) body.append("keep_original", "1");
+    if (!S.rename && $("keep").checked) body.append("keep_original", "1");
     S.busy = true;
     setText($("ok"), "Checking the files…");
     $("ok").disabled = true;
     const res = await ask(`${urls.list}/${S.id}/start`, body);
     if (S !== mine) { if (res.started) started(mine, sent); return; }
     S.busy = false;
-    if (res.gone) { again("The list had to be read again. Check it and submit once more; nothing was replaced yet."); return; }
+    if (res.gone) { again("The list had to be read again. Check it and submit once more; nothing was changed yet."); return; }
     if (res.errors) {
       sent.forEach((it) => {
         const text = res.errors[it.key], name = nameOf(it).trim();
@@ -825,7 +929,7 @@
         if (/^(Same name|A file with|Enter a|The name)/.test(text)) it.taken[name] = text; else it.sent = text;
       });
       S.stale = Object.values(res.errors).some((t) => /any more|has changed/.test(t));
-      S.fault = `Nothing was replaced: ${plural(Object.keys(res.errors).length, "file")} changed or can't be replaced, see the list.`;
+      S.fault = `Nothing was ${S.words.done}: ${plural(Object.keys(res.errors).length, "file")} changed or can't be ${S.words.done}, see the list.`;
       if (S.single) S.fault = "Nothing was replaced.";
       changed();
       if (S.wrong.length && !S.single) nextProblem();
@@ -847,12 +951,14 @@
     S.stage = "progress";
     S.since = Date.now();
     S.count = sent.length;
+    holdBar(true);                                  // the panel shows the same meanwhile
     S.rest = S.items.filter((it) => !it.out && !sent.includes(it)).map((it) => it.key);
+    if (S.rename) S.rest = Array(S.reading + (S.more ? S.more.count : 0));
     S.last = null;
     reset("progress");
     if (panel.dataset.size === "full" || !S.single) window.SidePanel.resize(panel, S.single ? "sm" : "md");
     show(panel.querySelector("[data-panel-wide]"), false);
-    setText(panel.querySelector("[data-panel-title]"), S.single ? "Replacing the original" : "Replacing originals");
+    setText(panel.querySelector("[data-panel-title]"), S.single ? "Replacing the original" : S.rename ? "Fixing language tags" : "Replacing originals");
     if (S.single) show($("file"), true);
     renderProgress({ total: sent.length, waiting: sent.length, moving: 0, checking: 0, done: 0, failed: 0, cancelled: 0, unknown: 0, saved: 0, now: [], failures: [], active: true, plex: null });
     panel.querySelector(".sp-body").scrollTop = 0;
@@ -875,15 +981,15 @@
   function renderProgress(p) {
     S.last = p;
     const moved = p.done + p.checking, settled = moved + p.failed + p.cancelled + p.unknown, one = p.total === 1;
-    setText($("label"), one ? (p.active ? "Replacing 1 original" : "Replaced") : p.active ? `Replacing ${num(p.total)} originals` : "Finished");
-    if (one && p.failed) setText($("label"), "Not replaced");
+    setText($("label"), p.active ? `${S.words.doing} ${plural(p.total, S.words.file)}` : one ? (S.rename ? "Renamed" : "Replaced") : "Finished");
+    if (one && p.failed) setText($("label"), `Not ${S.words.done}`);
     if (one && p.cancelled) setText($("label"), "Cancelled");
     setText($("number"), num(moved));
     setText($("unit"), `of ${num(p.total)} done`);
     $("meter").firstElementChild.style.width = `${100 * settled / Math.max(p.total, 1)}%`;
-    setText($("sub"), p.saved < 0 ? `${size(-p.saved)} more space used so far` : `${size(p.saved)} saved${p.moving + p.waiting ? " so far" : ""}`);
+    setText($("sub"), S.rename ? "Subtitle files named after a video are renamed with it" : p.saved < 0 ? `${size(-p.saved)} more space used so far` : `${size(p.saved)} saved${p.moving + p.waiting ? " so far" : ""}`);
     const plex = p.plex;
-    facts($("stages"), [["Done", "", num(moved)], ["Moving now", p.now[0] || "", num(p.moving)], ["Waiting", "", num(p.waiting)],
+    facts($("stages"), [["Done", "", num(moved)], [S.words.now, p.now[0] || "", num(p.moving)], ["Waiting", "", num(p.waiting)],
       p.cancelled && ["Cancelled", "", num(p.cancelled)], p.unknown && ["No result on record", "", num(p.unknown)], ["Failed", "", num(p.failed)],
       plex && ["Plex", [plex.open && `${num(plex.open)} being checked`, plex.failed && `${num(plex.failed)} not found by Plex`].filter(Boolean).join(" · "), `${num(plex.ok)} confirmed`]]);
     show($("failed-title"), p.failed);
@@ -900,12 +1006,12 @@
     show($("note"), p.active);
     const key = { waiting: p.waiting, failed: p.failed, rest: S.rest.length }, had = document.activeElement;
     show($("cancel-waiting"), key.waiting);
-    setText($("cancel-waiting"), one ? "Cancel the replace" : `Cancel the ${num(p.waiting)} waiting`);
+    setText($("cancel-waiting"), one ? `Cancel the ${S.words.job}` : `Cancel the ${num(p.waiting)} waiting`);
     show($("failed-open"), key.failed && !p.moving && !p.waiting);
     setText($("failed-open"), one ? "Open it again" : p.failed === 1 ? "Open the failed one" : `Open the ${num(p.failed)} failed`);
     const next = S.single && S.root ? neighbours()[1] : null;
     show($("rest"), S.single ? next : key.rest);
-    setText($("rest"), S.single ? "Next file" : `Open the ${num(key.rest)} not replaced yet`);
+    setText($("rest"), S.single ? "Next file" : S.rename ? `Read the other ${plural(key.rest, "file")}` : `Open the ${num(key.rest)} not replaced yet`);
     if (had && had.hidden && panel.contains(had)) $("close").focus({ preventScroll: true });
   }
   $("cancel-waiting").addEventListener("click", async (e) => {
@@ -921,15 +1027,16 @@
   const openKeys = (keys) => {
     const body = new URLSearchParams();
     keys.forEach((k) => body.append("key", k));
-    open(body, { say: S.opts.say, done: S.opts.done, many: keys.length >= WIDE_FROM });
+    open(body, { say: S.opts.say, done: S.opts.done, rename: S.rename, many: keys.length >= WIDE_FROM });
   };
   $("failed-open").addEventListener("click", () => {
     if (S.single) { openOne({ dataset: S.opts.single }, S.root, S.opts); return; }
     openKeys(S.last.failures.map((f) => f.key));
   });
-  $("rest").addEventListener("click", () => { if (S.single) step(1); else openKeys(S.rest); });
+  $("rest").addEventListener("click", () => { if (S.single) step(1); else if (S.rename) readOn(); else openKeys(S.rest); });
 
   // ─── Opening and closing ───────────────────────────────────────────────────
+  const holdBar = (on) => { if (window.ReplaceProgress) window.ReplaceProgress.hold(on); };
   function stop() {
     if (!S) return;
     clearTimeout(S.timer);
@@ -941,9 +1048,9 @@
     if (!S) return;
     if (S.escaped && Date.now() - S.escaped < 300) { e.preventDefault(); return; }   // the Esc that ended the editing
     const edited = S.stage === "edit" && !S.single ? S.items.filter(isEdited).length : 0;
-    if (edited && !confirm(`Close without replacing? ${edited === 1 ? "The name you changed is" : `The ${num(edited)} names you changed are`} lost.`)) e.preventDefault();
+    if (edited && !confirm(`Close without ${S.rename ? "renaming" : "replacing"}? ${edited === 1 ? "The name you changed is" : `The ${num(edited)} names you changed are`} lost.`)) e.preventDefault();
   });
-  panel.addEventListener("close", () => { stop(); drafts.clear(); $("list").replaceChildren(); });
+  panel.addEventListener("close", () => { stop(); holdBar(false); drafts.clear(); $("list").replaceChildren(); });
   panel.querySelector("[data-panel-title]").tabIndex = -1;
 
   function openOne(btn, root, o) {
@@ -961,5 +1068,6 @@
       });
     },
     open: (body, o) => open(body, { ...o, many: body.getAll("key").length >= WIDE_FROM }),
+    rename: (body, o) => open(body, { ...o, rename: true }),
   };
 })();
