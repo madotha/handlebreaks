@@ -189,6 +189,17 @@ def panel_replaces_all_or_nothing():
     def refused(name, what):
         result = replacelist.start(made, [good, (keys[1], name)], True)
         check(not started(result) and list(result.get("errors", {})) == [keys[1]], f"{what}: {result}")
+    request = enc.request_replace                           # the disk is full after the first job
+
+    def full(key, *args):
+        if key == keys[1]:
+            raise OSError("disk full")
+        return request(key, *args)
+    enc.request_replace = full
+    try:
+        check(not started(replacelist.start(made, [good, (keys[1], "B.x265.mkv")], True)), "only a part was started")
+    finally:
+        enc.request_replace = request
     refused(taken.name, "a name that is taken")
     refused("../A/B.x265.mkv", "a path")
     refused("B.x265.mp4", "another ending")
@@ -214,6 +225,8 @@ def panel_replaces_all_or_nothing():
     refused("B.x265.mkv", "an encode that is gone")
     check(started(replacelist.start(made, [good], True)), "a valid file was refused")
     check("jobs" not in replacelist.start(made, [good], True), "started twice")
+    other = replacelist.create("you", [(good[0], 8, replacelist.encodes(OUT)["a.h264"])])
+    check("jobs" not in replacelist.start(other, [(good[0], "A.again.mkv")], True), "started again from another list")
     replace_jobs()
     check((MOVIES / "A/A.x265.mkv").read_text() == "encode" and taken.read_text() == "other", "the wrong file moved")
 
