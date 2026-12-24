@@ -18,21 +18,21 @@
 Handlebreaks converts movies and TV episodes in a Plex library from H.264 (and other older codecs) to H.265/HEVC with HandBrakeCLI. It finds the candidates, you pick what gets encoded, it encodes in the background, and it only replaces an original when you say so, keeping it as a backup by default.
 
 <p align="center">
-  <img src="docs/screenshot-files.png" width="65%" alt="Files page: the library as a folder tree with the optimized share per folder, codec, resolution, bitrate and status per file, and files selected for queueing">
-  <img src="docs/screenshot-phone.png" width="31%" alt="Status page on a phone: the current encode as one line at the top, the files awaiting review, and the tab bar with a badge and the encode's progress">
+  <img src="docs/screenshot-files.png" width="72%" alt="Files page: the sidebar with the optimized share per library folder and the running encode, the folder list, and a season with codec, resolution, bitrate, size and status per file; three files are ticked, with the bar to queue or replace them">
+  <img src="docs/screenshot-phone.png" width="24%" alt="Status page on a phone: the running encode with its progress and time left, the finished encodes awaiting review with the space they save, and the tab bar">
 </p>
 <p align="center"><em>The Files page on a computer and the Status page on a phone (demo data).</em></p>
 
 ## Features
 
-- **You decide what gets encoded:** tick files or whole folders; nothing is queued, replaced or deleted on its own.
-- **Safe replacing:** **Replace…** puts an encode into the library in place of its original, keeps the original as a backup by default and never overwrites another file. Subtitle files named after the original get the new name too, and an optional language tag in the name follows the actual audio tracks.
+- **You decide what gets encoded:** tick files or whole folders, across the whole library, and review the selection before you queue it. Nothing is queued, replaced or deleted on its own.
+- **Safe replacing:** **Replace…** puts an encode into the library in place of its original, keeps the original as a backup by default and never overwrites another file. It shows what you save, works for one file or hundreds at once, and checks every file before anything is moved. Subtitle files named after the original get the new name too, and an optional language tag in the name follows the actual audio tracks.
 - **Plex stays in sync:** after a replace, Plex rescans the folder and Handlebreaks checks that it picked up the new file.
 - **Every HandBrake setting:** presets per share, edited in the web UI with every setting of the newest HandBrake app, or imported from it.
 - **Login:** every page needs a user name and password (optionally with two-factor codes from an authenticator app), or single sign-on with your OpenID Connect provider (Pocket ID, Authelia, Authentik, Keycloak …); a one-time setup code from the log creates the first account, so nobody who merely reaches the page can claim it.
 - **API for dashboards and scripts:** scoped tokens for Homepage and other tools: read everything, queue, scan and review, and (opt-in) replace; nothing is reachable without a token ([API](https://github.com/madotha/handlebreaks/wiki/API)).
 - **Live status:** queue with drag-and-drop order, encode and scan progress, history, statistics, free disk space and notifications when encodes, replaces and scans finish.
-- **On your phone:** a layout made for phones, and it installs as an app on the home screen.
+- **On your phone and tablet:** layouts made for small screens, and it installs as an app on the home screen.
 - **Looks the way you like:** light or dark, six accent colors, two retro themes inspired by Windows ME and XP, text size, a compact layout and more contrast.
 - **Built for a NAS:** scans resume after an interruption, a share that goes offline only holds back its own files instead of failing them, and automatic rescans find new files.
 - **Easy to run:** a prebuilt Docker image for Intel and ARM, or natively on macOS for the fastest encoding.
@@ -48,9 +48,9 @@ flowchart LR
 ```
 
 1. **Scan** the library: one or more shares (library folders, e.g. on different NAS shares), each with its own preset. Each video is read with ffprobe (codec, resolution, duration, bitrate). Files that are already H.265/AV1, poor release types, files already encoded or queued and files you skipped are sorted out; everything else is **offered**.
-2. **Choose** which files to encode: tick them on the web UI's Files page, or pass their numbers to `encoding.py queue`.
+2. **Choose** which files to encode: tick them (or whole folders) on the web UI's Files page, or pass their numbers to `encoding.py queue`.
 3. **Encode:** a worker runs HandBrakeCLI in the background with the file's preset and puts the result into the output folder, only once the encode succeeded.
-4. **Review** the finished files. **Replace…** moves an encode into the library in place of its original and refreshes Plex.
+4. **Review** the finished files. **Replace…** suggests the new file name, moves the encode into the library in place of its original and refreshes Plex.
 
 More in [How it works](https://github.com/madotha/handlebreaks/wiki#how-it-works) in the wiki.
 
@@ -142,13 +142,13 @@ If you use an AI coding agent that can run commands on your machine (e.g. Claude
 ## FAQ
 
 **Does it change my originals?**
-Only when you click **Replace…** for a file. Even then the original is kept as a backup by default (in `<output folder>/.replaced/`), and a replace never overwrites another file. Scanning and encoding only read the library.
+Only when you use **Replace…**. Even then the original is kept as a backup by default (in `<output folder>/.replaced/`), and a replace never overwrites another file. Scanning and encoding only read the library.
 
 **Do I need Plex?**
 No. Handlebreaks works on any folder of videos. With `PLEX_URL` and `PLEX_TOKEN` set, it also refreshes Plex after a replace and checks that Plex picked up the new file.
 
 **How much space does it save?**
-H.265 files are usually 30–60 % smaller than H.264 originals at the same quality, depending on the source and the preset. The Stats page and the Status page show what your encodes saved.
+H.265 files are usually 30–60 % smaller than H.264 originals at the same quality, depending on the source and the preset. The Status page shows what replacing the finished encodes saves, and the **Replace…** panel shows it again before you confirm.
 
 **Does it run on Linux or Windows?**
 The Docker image runs on Linux (Intel and ARM) the same way as on macOS, but that setup isn't documented yet. Windows isn't tested.

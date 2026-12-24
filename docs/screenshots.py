@@ -4,7 +4,7 @@ repository) from a demo instance with the made-up library of docs/demo_data.py, 
 titles or paths end up in them.
 
     python3 docs/screenshots.py                       # all of them
-    python3 docs/screenshots.py --only stats,replace-dialog
+    python3 docs/screenshots.py --only stats,replace-panel
     python3 docs/screenshots.py --list                # their names and files
 
 Needs the web UI's packages (requirements.txt) and Playwright with Chromium and WebKit
@@ -26,13 +26,17 @@ import time
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
 USER, PASSWORD = "demo", "demo-pass-123"
-DESKTOP = {"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 1.5, "color_scheme": "dark"}
-PHONE = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 3, "has_touch": True, "color_scheme": "dark"}
+DESKTOP = {"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 1.5, "color_scheme": "dark",
+           "reduced_motion": "reduce"}           # nothing is caught halfway through an animation
+WIDE = dict(DESKTOP, viewport={"width": 1440, "height": 900})      # room for the default columns of the lists
+PHONE = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 3, "has_touch": True, "color_scheme": "dark",
+         "reduced_motion": "reduce"}
 
 
 # ─── Demo instance ────────────────────────────────────────────────────────────
@@ -93,6 +97,20 @@ def replace_jobs(data, keys):
         (folder / f"{job_id}.json").write_text(json.dumps(job))
 
 
+def more_encodes(data, out, lib, count):
+    """Finished encodes for `count` more files, so the Replace panel has a long list by folder."""
+    shares = {f"share{n}": name for n, name in enumerate(("Movies", "Shows", "Anime"), 1)}
+    with sqlite3.connect(data / "encoding.db") as con:
+        rows = con.execute("SELECT key, size FROM files WHERE status = 'offer' AND key LIKE 'share2/%' ORDER BY key LIMIT ?", (count,)).fetchall()
+    for key, size in rows:
+        share, rel = key.split("/", 1)
+        original = lib / shares[share] / rel
+        original.parent.mkdir(parents=True, exist_ok=True)
+        for path, length in ((original, size), (out / original.name, int(size * 0.42))):
+            with open(path, "wb") as f:         # sparse files, they take no disk space
+                f.truncate(length)
+
+
 def scan_running(data, pid):
     """A scan in its ffprobe phase, as encoding.ScanProgress writes it."""
     now = time.time()
@@ -104,13 +122,13 @@ def scan_running(data, pid):
 
 def opaque_bars(pg):
     """Headless WebKit draws no blur behind the translucent bars, so content would show through."""
-    pg.add_style_tag(content=".tabbar, .crumb-bar { background: var(--surface) !important; }")
+    pg.add_style_tag(content=".tabbar, .float-bar { background: var(--surface) !important; }")
 
 
 # ─── Screenshots ──────────────────────────────────────────────────────────────
 
-# The demo's shares are temporary folders, so the Free space card would show this machine's
-# disk: made-up numbers instead (a NAS of 8 TB with 2.3 TB free)
+# The demo's shares are temporary folders, so the free space would be this machine's: made-up
+# numbers instead (a NAS of 8 TB with 2.3 TB free), on the Stats card and in the line of numbers on Files
 DEMO_DISK = """() => {
   for (const c of document.querySelectorAll('.disk-card')) {
     c.classList.remove('disk-low');
@@ -119,14 +137,25 @@ DEMO_DISK = """() => {
     bar.className = 'viz-single'; bar.style.width = '71.3%';
     c.querySelectorAll('.sub').forEach((s, i) => i ? s.remove() : (s.className = 'sub', s.textContent = 'of 8.00 TB'));
   }
-  const sum = document.querySelector('.files-summary');
-  if (sum) sum.textContent = sum.textContent.replace(/· [^·]+ free ·/, '· 2.30 TB free ·');
+  document.querySelectorAll('.ln-disk').forEach((d, i) => {
+    if (i) { d.remove(); return; }
+    d.classList.remove('low');
+    d.querySelectorAll('.badge').forEach((b) => b.remove());
+    d.querySelector('dt').textContent = '';
+    d.querySelector('dd').firstChild.data = '2.30 TB ';
+    d.querySelector('.ln-total').textContent = ' of 8.00 TB';
+    const bar = d.querySelector('.meter > span');
+    bar.className = 'viz-single'; bar.style.width = '71.3%';
+  });
+  document.querySelector('.lib-numbers')?.classList.remove('many');
 }"""
+SEASON = "share2/Northwind Station (2018)/Season 02"
 
 
 class Shots:
-    def __init__(self, play, base, data, pid):
-        self.play, self.base, self.data, self.pid = play, base, data, pid
+    def __init__(self, play, base, root, pid):
+        self.play, self.base, self.data, self.pid = play, base, root / "data", pid
+        self.out, self.lib = root / "out", root / "lib"
         self.browsers = {}
 
     def page(self, engine="chromium", **opts):
@@ -134,6 +163,7 @@ class Shots:
             self.browsers[engine] = getattr(self.play, engine).launch()
         ctx = self.browsers[engine].new_context(**opts)
         pg = ctx.new_page()
+        pg.set_default_timeout(120_000)         # the first look at HandBrakeCLI's abilities takes a while
         pg.goto(self.base + "/login")
         pg.fill("#user", USER)
         pg.fill("#password", PASSWORD)
@@ -144,6 +174,7 @@ class Shots:
     def go(self, pg, path, wait=600):
         pg.goto(self.base + path)
         pg.wait_for_load_state("networkidle")
+        pg.evaluate("document.fonts.ready")
         pg.evaluate(DEMO_DISK)
         pg.wait_for_timeout(wait)
 
@@ -152,66 +183,77 @@ class Shots:
         pg.evaluate("window.scrollTo(0, 0)")
         pg.wait_for_timeout(400)
 
-    def open_folders(self, pg, *names):
-        for name in names:
-            pg.locator("summary .dirname", has_text=name).first.click()
-            pg.wait_for_load_state("networkidle")
-            pg.wait_for_timeout(300)
+    def files_page(self, pg, folder="", **query):
+        self.go(pg, "/files?" + urlencode({"folder": folder, **query}))
+        pg.wait_for_selector("[data-content] .folder-view")
 
     def tick(self, pg, *names):
         for name in names:
-            pg.locator("tr", has_text=name).locator('input[name="key"]').check()
+            pg.locator("[data-file-rows] tr", has_text=name).locator('input[name="key"]').check()
+        pg.wait_for_function("document.querySelector('[data-sel-sum]')?.textContent.trim()")   # counted by the server
+
+    def ticked_season(self, pg):
+        self.files_page(pg, SEASON)
+        self.tick(pg, "Northwind.Station.S02E01", "Northwind.Station.S02E03", "Northwind.Station.S02E05")
 
     # README: docs/screenshot-files.png and docs/screenshot-phone.png (sizes in CLAUDE.md)
     def readme_files(self, out):
-        pg = self.page(**dict(DESKTOP, viewport={"width": 1280, "height": 1330}))
-        self.go(pg, "/files")
-        self.open_folders(pg, "Shows", "Northwind Station (2018)", "Season 02")
-        self.tick(pg, "Northwind.Station.S02E01", "Northwind.Station.S02E03", "Northwind.Station.S02E05")
+        pg = self.page(**dict(DESKTOP, viewport={"width": 1440, "height": 1040}))
+        self.ticked_season(pg)
         self.settle(pg)
         pg.screenshot(path=out)
 
     def readme_phone(self, out):
         pg = self.page("webkit", **PHONE)
-        self.go(pg, "/status?view=review", 1500)
+        self.go(pg, "/status?view=review")
         opaque_bars(pg)
         pg.screenshot(path=out)
 
     # Wiki: Web-UI
     def files(self, out):
-        pg = self.page(**dict(DESKTOP, viewport={"width": 1480, "height": 900}))   # wide enough for the filter panel
-        self.go(pg, "/files")
-        self.open_folders(pg, "Movies")
+        pg = self.page(**WIDE)
+        self.files_page(pg, "share2/Northwind Station (2018)")
+        self.settle(pg)
+        pg.screenshot(path=out)
+
+    def files_filters(self, out):
+        pg = self.page(**WIDE)
+        self.files_page(pg, "", codec="group:other", status="offer", f=1)
+        pg.locator(".files-tools [data-filter-toggle]").click()
+        pg.wait_for_selector("[data-filter-fold].open")
+        self.settle(pg)
+        pg.screenshot(path=out)
+
+    def files_review(self, out):
+        pg = self.page(**WIDE)
+        self.ticked_season(pg)
+        self.files_page(pg, "share2/Harbor Lights (2015)")
+        pg.locator('.fr-row input[name="folder"]').first.check()
+        self.files_page(pg, "share1", sub=1)
+        self.tick(pg, "Glass Half", "Midnight Orchard")
+        pg.locator("[data-review-toggle]").click()
+        pg.wait_for_selector("[data-review-list] li")
         self.settle(pg)
         pg.screenshot(path=out)
 
     def files_phone(self, out):
         pg = self.page("webkit", **PHONE)
-        self.go(pg, "/files")
-        self.open_folders(pg, "Shows", "Harbor Lights (2015)", "Season 01")
+        self.files_page(pg, "share2/Harbor Lights (2015)/Season 01")
         opaque_bars(pg)
-        # scroll down past the folder, then up a little, so the tab bar shows (it hides while scrolling down)
-        pg.evaluate("""async () => {
-            const s = [...document.querySelectorAll('summary')].find(e => e.textContent.includes('Harbor Lights'));
-            const y = s.getBoundingClientRect().top + scrollY - 110;
-            window.scrollTo(0, y + 60);
-            await new Promise(r => setTimeout(r, 400));
-            window.scrollTo(0, y);
-        }""")
-        pg.wait_for_timeout(1000)
         pg.screenshot(path=out)
 
     def status(self, out):
-        pg = self.page(**DESKTOP)
-        self.go(pg, "/status?view=review", 1200)
+        pg = self.page(**WIDE)
+        self.go(pg, "/status?view=review")
         self.settle(pg)
         pg.screenshot(path=out)
 
     def stats(self, out):
         pg = self.page(**DESKTOP)
         self.go(pg, "/stats")
-        for _ in range(20):                     # facts about free space would show this machine's disk
-            if "free space" not in (pg.locator(".fun-fact").text_content() or ""):
+        for _ in range(20):                     # facts about free space would show this machine's disk, some others are dull
+            fact = pg.locator(".fun-fact").text_content() or ""
+            if "free space" not in fact and "encoded" not in fact:
                 break
             self.go(pg, "/stats")
         self.settle(pg)
@@ -225,11 +267,11 @@ class Shots:
         pg.wait_for_timeout(300)
         pg.screenshot(path=out)
 
-    # Wiki: Web-UI, the themes (this browser's choice in localStorage, like "Use in this browser only")
+    # Wiki: Web-UI, the themes (this browser's choice in localStorage, like "Use the chosen theme in this browser only")
     def theme(self, out, style):
         pg = self.page(**DESKTOP)
         pg.evaluate(f"localStorage.setItem('style', '{style}')")
-        self.go(pg, "/status?view=review", 1200)
+        self.go(pg, "/status?view=review")
         self.settle(pg)
         pg.screenshot(path=out)
 
@@ -251,33 +293,42 @@ class Shots:
         pg.screenshot(path=out)
 
     # Wiki: Replacing-Originals
-    def replace_dialog(self, out):
+    def replace_panel(self, out):
         pg = self.page(**DESKTOP)
-        self.go(pg, "/status?view=review", 1200)
+        self.go(pg, "/status?view=review")
         pg.locator("button[data-replace]").first.click()
-        pg.wait_for_timeout(1200)
+        pg.wait_for_function("document.querySelector('[data-rpl-one-hint]').textContent.startsWith('Suggested')")
         pg.mouse.move(5, 5)
-        box = pg.locator("dialog[data-replace-dialog]").bounding_box()
-        pg.screenshot(path=out, clip={"x": box["x"] - 24, "y": box["y"] - 24,
-                                      "width": box["width"] + 48, "height": box["height"] + 48})
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=out)
+
+    def replace_many(self, out):
+        more_encodes(self.data, self.out, self.lib, 110)
+        pg = self.page(**WIDE)
+        self.go(pg, "/status?view=review")
+        pg.locator("[data-bulk-replace-all]").click()
+        pg.wait_for_function("document.querySelector('[data-rpl-names-text]').textContent.startsWith('All names')")
+        pg.mouse.move(5, 5)
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=out)
 
     def replace_progress(self, out):
         with sqlite3.connect(self.data / "encoding.db") as con:
             keys = [k for (k,) in con.execute("SELECT key FROM files WHERE status = 'waiting' ORDER BY key")]
         replace_jobs(self.data, keys)
         pg = self.page(**DESKTOP)
-        self.go(pg, "/status?view=review", 1500)
+        self.go(pg, "/status?view=review")
+        pg.wait_for_selector("[data-rp-fold].open")
         pg.locator("[data-rp-toggle]").click()
-        pg.wait_for_timeout(400)
+        pg.wait_for_selector("[data-rp-list] li")
         self.settle(pg)
-        bar = pg.locator("[data-rp]").bounding_box()
-        pg.screenshot(path=out, clip={"x": 0, "y": 0, "width": 1280, "height": bar["y"] + bar["height"] + 16})
+        pg.locator("[data-rp]").screenshot(path=out)
 
     # Wiki: Scanning
     def scan_progress(self, out):
         scan_running(self.data, self.pid)
         pg = self.page(**DESKTOP)
-        self.go(pg, "/status", 1500)
+        self.go(pg, "/status")
         pg.locator("#scan").scroll_into_view_if_needed()
         pg.mouse.move(5, 5)
         pg.wait_for_timeout(400)
@@ -289,12 +340,14 @@ class Shots:
             b.close()
 
 
-# name → (method, folder: "readme" or "wiki", file name); the order matters: replace-progress
-# and scan-progress leave state behind that would show on later screenshots
+# name → (method, folder: "readme" or "wiki", file name); the order matters: replace-many, scan-progress
+# and replace-progress leave state behind that would show on later screenshots
 SHOTS = {
     "readme-files": ("readme_files", "readme", "screenshot-files.png"),
     "readme-phone": ("readme_phone", "readme", "screenshot-phone.png"),
     "files": ("files", "wiki", "web-ui-files.png"),
+    "files-filters": ("files_filters", "wiki", "web-ui-files-filters.png"),
+    "files-review": ("files_review", "wiki", "web-ui-files-review.png"),
     "files-phone": ("files_phone", "wiki", "web-ui-files-phone.png"),
     "status": ("status", "wiki", "web-ui-status.png"),
     "stats": ("stats", "wiki", "web-ui-stats.png"),
@@ -302,8 +355,9 @@ SHOTS = {
     "theme-retro": ("theme_retro", "wiki", "web-ui-theme-retro.png"),
     "theme-millennium": ("theme_millennium", "wiki", "web-ui-theme-millennium.png"),
     "preset-editor": ("preset_editor", "wiki", "preset-editor.png"),
-    "replace-dialog": ("replace_dialog", "wiki", "replace-dialog.png"),
+    "replace-panel": ("replace_panel", "wiki", "replace-panel.png"),
     "scan-progress": ("scan_progress", "wiki", "scan-progress.png"),
+    "replace-many": ("replace_many", "wiki", "replace-many.png"),
     "replace-progress": ("replace_progress", "wiki", "replace-progress.png"),
 }
 
@@ -330,14 +384,13 @@ def main():
     proc = None
     try:
         env = make_demo(root)
-        data = root / "data"
         subprocess.run([sys.executable, "-c", f"import auth; auth.set_account({USER!r}, {PASSWORD!r})"],
                        cwd=REPO, env=env, check=True)
         port = free_port()
         with open(root / "web.log", "w") as log:
             proc = start_web(env, port, log)
             with sync_playwright() as play:
-                shots = Shots(play, f"http://127.0.0.1:{port}", data, proc.pid)
+                shots = Shots(play, f"http://127.0.0.1:{port}", root, proc.pid)
                 try:
                     for name in (n for n in SHOTS if n in names):
                         method, where, file = SHOTS[name]

@@ -17,7 +17,7 @@ Stop buttons show) into the data folder.
 """
 import random
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -26,7 +26,8 @@ import encoding as enc  # noqa: E402
 enc.apply_config(enc.load_config())
 random.seed(7)
 ages = random.Random(11)                      # own generator, so the codecs stay as before
-LAST_SCAN = datetime(2026, 10, 24, 9, 0).timestamp()
+SCANNED = datetime.now().replace(minute=0, second=0) - timedelta(hours=1)      # before the finished encodes, which are from now
+LAST_SCAN, SCANNED = SCANNED.timestamp(), SCANNED.strftime("%Y-%m-%d %H:%M")
 movies = ["Big Buck Bunny (2008)", "Sintel (2010)", "Tears of Steel (2012)", "Elephants Dream (2006)", "Cosmos Laundromat (2015)",
           "Spring (2019)", "Agent 327 (2017)", "Caminandes (2013)", "Glass Half (2015)", "Hero (2018)", "Coffee Run (2020)",
           "Sprite Fright (2021)", "Charge (2022)", "Wing It! (2023)", "The Daily Dweebs (2017)", "Pip (2018)",
@@ -43,7 +44,7 @@ def add(key, dur, weights):
     br = int(br * random.uniform(0.75, 1.3))
     status = "h265" if codec in enc.OPTIMIZED_CODECS else random.choices(["offer", "queued", "waiting"], [90, 6, 4])[0]
     infos[key] = {"key": key, "size": int(br / 8 * dur), "mtime": 1.7e9, "video_codec": codec, "width": w, "height": h,
-                  "duration": dur, "bitrate": br, "probed_at": "2026-10-24 09:00", "probe_error": None, "status": status,
+                  "duration": dur, "bitrate": br, "probed_at": SCANNED, "probe_error": None, "status": status,
                   "added": LAST_SCAN - ages.uniform(0.1, 400) * 86400}
 for m in movies:
     add(f"share1/{m}/{m.split(' (')[0]} {m[-6:]} 1080p.mkv", random.uniform(5400, 8400), [35, 40, 8, 6, 4, 3, 4])
@@ -56,11 +57,11 @@ for prefix, lib, weights in (("share2", shows, [30, 45, 12, 2, 3, 6, 2]), ("shar
                 w = [x * (2 if (i in (0, 4)) == (bias > 0.5) else 1) for i, x in enumerate(weights)]
                 add(f"{prefix}/{s}/Season {season:02d}/{name}.S{season:02d}E{ep:02d}.1080p.WEB.h264-NTB.mkv", random.uniform(1300, 2700), w)
 enc.save_files(infos)
-st = enc.load_state(); st["last_scan"] = "2026-10-24 09:00"; enc.save_state(st)
+st = enc.load_state(); st["last_scan"] = SCANNED; enc.save_state(st)
 import sqlite3
 with sqlite3.connect(enc.DB_FILE) as con:
     for p in ("share1", "share2", "share3"):
-        con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (f"share_scan:{p}", "2026-10-24 09:00"))
+        con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (f"share_scan:{p}", SCANNED))
 # For the phone screenshot (docs/screenshot-phone.png, Status page): a finished encode for
 # every file awaiting review (sparse files, they take no disk space) and an encode in progress
 out = enc.first_existing(enc.ENCODED_CANDIDATES)
@@ -77,8 +78,19 @@ for key, info in infos.items():
 logs = enc.DATA_DIR / "logs"
 logs.mkdir(exist_ok=True)
 current = next(k for k in infos if k.startswith("share1/Sintel "))
-(logs / "current.txt").write_text(f"{current}\t3\t9\t{int(LAST_SCAN)}\n")
-(enc.WORKER_LOCK).mkdir(exist_ok=True)              # a current worker: the Stop buttons show
+# The run it belongs to: two finished files, the current one, then everything queued
+review = [k for k, i in infos.items() if i["status"] == "waiting"]
+run = review[:2] + [current] + [k for k, i in infos.items() if i["status"] == "queued"]
+(enc.DATA_DIR / "processing").mkdir(exist_ok=True)
+(enc.DATA_DIR / "processing" / "batch-demo.txt").write_text("".join(f"{k}\n" for k in run))
+(logs / "run.txt").write_text("batch-demo.txt\n")
+preset = enc.CONFIG["DEFAULT_PRESET"]
+encoded = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+(logs / "results.tsv").write_text("".join(f"{encoded}\tOK\t{k}\n" for k in review))
+(logs / "encodes.tsv").write_text("".join(f"{encoded}\t{k}\t{preset}\trf22\n" for k in review))
+(logs / "current.txt").write_text(f"{current}\t3\t{len(run)}\t{int(LAST_SCAN)}\n")
+(enc.WORKER_LOCK).mkdir(exist_ok=True)              # a current worker: the Pause and Stop buttons show
 (enc.WORKER_LOCK / "stoppable").touch()
+(enc.WORKER_LOCK / "pausable").touch()
 (logs / "progress.log").write_text("Encoding: task 1 of 1, 64.20 % (41.80 fps, avg 38.60 fps, ETA 00h07m12s)\r")
 print(len(infos), "demo files")
