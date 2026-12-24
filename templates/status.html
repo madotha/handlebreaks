@@ -96,7 +96,7 @@
 {#- The open tab: static/status.js swaps this section in place when another tab is chosen #}
 <section class="panel status-tab" data-status-tab>
   {% set tab_info = uid('info') %}
-  {#- Tabs, search and Columns on the first line, the list's buttons on the second. Below 1120 px the
+  {#- Tabs, search and Columns on the first line, the list's buttons on the second. With little room the
       buttons for ticked entries are a floating bar and the rest is in the More menu. The forms only
       lend their children to .st-tools (display: contents). #}
   <div class="st-tools">
@@ -139,7 +139,7 @@
     </div>
     <button type="button" class="icon-btn icon-lg more-btn" data-more-toggle aria-expanded="false" aria-controls="bulk-more" aria-label="More: filter, sorting, actions for the whole list">{{ icon('dots') }}<span class="more-dot" data-more-dot {% if not (q.state or q.sort) %}hidden{% endif %}></span></button>
     <div class="bulk-all" id="bulk-more" data-more-menu>
-    {#- The result filter: beside the search, below 1120 px in the More menu #}
+    {#- The result filter: beside the search, with little room in the More menu #}
     {% if q.view == 'queue' %}
       <select class="st-state" name="state" form="list-filter" aria-label="Show">
         <option value="">All entries</option>
@@ -156,7 +156,7 @@
         {% endfor %}
       </select>
     {% endif %}
-      {#- Below 1120 px (the table header is hidden or shorter) #}
+      {#- With little room (the table header is hidden or shorter) #}
       <div class="menu-sort" role="group" aria-label="Sort the list"><span class="menu-label">Sort by</span>
         {% for f in q.fields %}<a class="sort-chip{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}"
          aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a>{% endfor %}
@@ -227,7 +227,7 @@
   {% endif %}
   <div data-list>
   <div class="table-wrap">
-    <table class="queue-table queue-{{ q.view }}" data-resizable="status:{{ q.view }}" data-widths-from="1120">
+    <table class="queue-table queue-{{ q.view }}" data-resizable="status:{{ q.view }}" data-widths-wide>
       <thead><tr>{% if q.view == 'queue' %}<th class="grip"></th>{% endif %}<th class="check"><input type="checkbox" data-select-all aria-label="Select all entries shown"></th>
         {% if q.view == 'queue' %}<th class="num">#</th>{% endif %}
         {% for f in q.fields %}<th data-col="{{ f }}" class="c-{{ f }}" data-label="{{ q.fields[f] }}"{% if f in q.hidden_default %} data-hidden-default{% endif %} aria-sort="{{ {'▲': 'ascending', '▼': 'descending'}.get(q.sort_links[f][1], 'none') }}"><a class="sort-link{{ ' active' if q.sort_links[f][1] }}" href="{{ q.sort_links[f][0] }}" title="Sort: ascending → descending → off">{{ q.fields[f] }}{% if q.sort_links[f][1] %} {{ q.sort_links[f][1] }}{% endif %}</a></th>{% endfor %}

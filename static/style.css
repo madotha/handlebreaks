@@ -34,7 +34,7 @@
   --control-h: 2.375rem; --row-pad: .6rem;
   /* the shell: --side-w = room left of the page (sidebar, rail, 0 on phones), --header-h = what covers
      the top (nothing but a phone's status bar), --tabbar-h, --tabbar-off = what the tab bar covers now */
-  --side-w: calc(248px + env(safe-area-inset-left)); --header-h: env(safe-area-inset-top, 0px); --tabbar-h: 0px; --tabbar-off: 0px;
+  --side: var(--side-full, 248px); --side-w: calc(var(--side) + env(safe-area-inset-left)); --header-h: env(safe-area-inset-top, 0px); --tabbar-h: 0px; --tabbar-off: 0px;
 
   /* ─── Motion. Modern is a mix: what appears or leaves is soft (slows down on arrival), what is touched or
      moved is liquid: pressed buttons, tab markers, rows and folders settle with a spring (@supports below;
@@ -129,7 +129,11 @@ h3 { font-size: .95rem; font-weight: 650; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ─── Shell: sidebar, page title, tab bar ──────────────────────────────────── */
-/* From 1280 px a sidebar, below it a rail of icons, on phones (≤ 720 px, see there) the tab bar */
+/* A sidebar (its width: --side-full) or a rail of icons (html[data-rail]), on phones (≤ 720 px, see there) the tab bar.
+   window.Shell (_app_head.html) decides which, and marks <html> by the room that is left for the page: data-compact,
+   data-small (both also on phones), data-tight. Layouts follow these marks, never the window's width. :where() keeps
+   the rules as strong as they are without it. */
+:root[data-rail] { --side: 72px; }
 body.app { padding-left: var(--side-w); background: var(--wash) no-repeat var(--bg); }
 .skip-link { position: fixed; z-index: 100; left: .75rem; top: -6rem; padding: .6rem 1rem; border-radius: var(--radius-sm); background: var(--pop); color: var(--link);
   font-weight: 600; }
@@ -138,6 +142,11 @@ body.app { padding-left: var(--side-w); background: var(--wash) no-repeat var(--
   padding: calc(1rem + env(safe-area-inset-top)) .75rem .75rem calc(.75rem + env(safe-area-inset-left));
   background: var(--side-bg); border-right: 1px solid var(--border); }
 .sidebar > * { flex: none; }
+.side-split { position: fixed; z-index: 31; top: 0; bottom: 0; left: calc(var(--side-w) - 3px); width: 9px; cursor: col-resize; touch-action: none; }
+.side-split::after { content: ""; position: absolute; inset: 0 auto 0 1px; width: 3px; background: var(--link); opacity: 0; transition: opacity var(--dur-hover) ease-out; }
+.side-split:is(:hover, :focus-visible, :active)::after { opacity: 1; }
+.side-split:focus-visible { outline: none; }
+.side-moving :is(.sidebar, body.app) { transition: width var(--dur-fold) var(--ease-fold), padding-left var(--dur-fold) var(--ease-fold); }
 .brand { display: flex; align-items: center; gap: .65rem; padding: .25rem .5rem 1.1rem; font-size: 1.125rem; font-weight: 750; letter-spacing: -.01em; color: var(--text);
   text-decoration: none; white-space: nowrap; }
 .brand-mark { width: 1.75rem; height: 1.75rem; flex: none; }
@@ -169,14 +178,13 @@ body.app { padding-left: var(--side-w); background: var(--wash) no-repeat var(--
 .side-encode .meter { margin: 0; height: 8px; }
 .side-encode.held .meter > span { background: var(--muted); }
 .se-info { color: var(--muted); font-variant-numeric: tabular-nums; }
-.side-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .6rem; }
+.side-foot { display: flex; align-items: center; gap: .25rem; padding-top: .6rem; }
 .side-foot .icon-btn { width: 2.375rem; height: 2.375rem; }
 .side-foot .icon-btn .i { width: 1.15rem; height: 1.15rem; }
-.side-foot .account-btn { width: auto; min-width: 0; padding: 0 .75rem 0 .7rem; gap: .75rem; font-size: .8125rem; }
+.side-foot .account-btn { width: auto; min-width: 0; margin-right: auto; padding: 0 .75rem 0 .7rem; gap: .75rem; font-size: .8125rem; }
 .account-btn .side-label { overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 1280px) { .page-status .side-encode { display: none; } }   /* the page shows the encode itself */
-@media (min-width: 721px) and (max-width: 1279px) {
-  :root { --side-w: calc(72px + env(safe-area-inset-left)); }
+:where(html:not([data-rail])) .page-status .side-encode { display: none; }   /* the page shows the encode itself */
+:where(html[data-rail]) {
   .sidebar { padding-inline: calc(.625rem + env(safe-area-inset-left)) .625rem; scrollbar-width: none; }
   .brand { justify-content: center; padding: .1rem 0 1rem; }
   .brand-mark { width: 1.9rem; height: 1.9rem; }
@@ -193,7 +201,7 @@ body.app { padding-left: var(--side-w); background: var(--wash) no-repeat var(--
   .side-encode.held .se-line::before { --ring: var(--muted); }
   .se-pct { font-size: .7rem; letter-spacing: -.02em; }
   .side-foot { flex-direction: column; gap: .35rem; }
-  .side-foot .icon-btn, .side-foot .account-btn { width: 2.75rem; height: 2.375rem; padding: 0; }
+  .side-foot .icon-btn, .side-foot .account-btn { width: 2.75rem; height: 2.375rem; margin: 0; padding: 0; }
 }
 
 .pill { display: inline-flex; align-items: center; gap: .4rem; font-size: .8125rem; font-weight: 650; padding: .3rem .75rem; border-radius: var(--radius-pill); white-space: nowrap; }
@@ -216,7 +224,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 1.625rem max(2rem, env(safe-a
 .page-actions > form { display: contents; }
 .page-actions label.inline { color: var(--text); margin-right: .2rem; }
 .page-actions:not(:has(> :not([hidden]))) { display: none; }
-@media (max-width: 1000px) { main { padding-inline: 1.5rem max(1.5rem, env(safe-area-inset-right)); } }
+:where(html[data-small]) { & main { padding-inline: 1.5rem max(1.5rem, env(safe-area-inset-right)); } }
 /* Heading line of a card: title, actions */
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .page-head .muted { font-size: .88rem; }
@@ -627,13 +635,13 @@ html:has(.files-bar:not([hidden])) .toasts.expanded { max-height: calc(100vh - v
 .review-optimized { flex: none; display: flex; align-items: center; gap: .55rem; margin: .7rem 0 0; font-weight: 600; font-size: .92rem; cursor: pointer; }
 .review .hint { flex: none; margin-top: .55rem; }
 
-@media (max-width: 1399px) { .files-bar .wide-word { display: none; } }
-@media (max-width: 1119px) {
+:where(html:is([data-compact], [data-tight])) { .files-bar .wide-word { display: none; } }
+:where(html[data-compact]) {
   .files-bar.float-bar:has([data-bulk-rename]) { flex-wrap: wrap; }
 }
 /* The folder pane is a drawer (#folder-drawer), from the left */
 .side-panel.from-left { inset: 0 auto 0 var(--side-w); width: min(20rem, 100vw - var(--side-w)); border-left: 0; border-right: 1px solid var(--border); --away: var(--panel-away-left, translateX(-100%)); }
-@media (max-width: 1000px) {
+:where(html[data-small]) {
   .files-panes, .files-panes.no-pane { grid-template-columns: minmax(0, 1fr); }
   .files-main { grid-column: 1; }
   .folder-pane, .pane-split, #folder-drawer .pane-head { display: none; }
@@ -931,19 +939,19 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
 .select-matching button { --control-h: 1.8rem; font-size: .82rem; margin-left: .4rem; }
 /* Wide layout with little room (just above its start and just above the sidebar's): the preset moves below
    the file name, the search gets its own line */
-@media (min-width: 1120px) and (max-width: 1239px), (min-width: 1280px) and (max-width: 1399px) {
+:where(html[data-tight]) {
   .queue-table .c-preset { display: none; }
   .queue-table .entry-meta { display: block; margin-top: .1rem; font-size: .8rem; line-height: 1.35; color: var(--muted); }
   .queue-table .entry-meta > span:not([data-part="preset"]) { display: none; }
 }
-@media (min-width: 1120px) and (max-width: 1179px), (min-width: 1280px) and (max-width: 1399px) {
+:where(html[data-tight]) {
   .st-tools::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
   .st-state, .st-tools:not(:has(.st-state)) .st-find { margin-left: 0; }
   .st-find { justify-content: flex-start; }
 }
-/* Below 1120 px (tablets, half windows, phones): the list's buttons are in the More menu, those for ticked
+/* Little room (tablets, half windows, phones; data-compact): the list's buttons are in the More menu, those for ticked
    entries in a floating bar, and rows show their minor columns as a line below the file name */
-@media (max-width: 1119px) {
+:where(html[data-compact]) {
   .st-find { order: 5; flex: 1 1 14rem; max-width: none; justify-content: flex-start; }
   .st-tools:not(:has(.st-state)) .st-find { margin-left: 0; }
   .st-find input[type=search] { flex: 0 1 17rem; }
@@ -966,11 +974,11 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
   .bulk-all .about-list { display: inline-flex; }
   .bulk-all .inline-field { display: flex; }
   .bulk-all .inline-field select { flex: 1; min-width: 0; }
-  main:has(.bulk-sel.float-bar:not([hidden])) { padding-bottom: calc(var(--tabbar-h) + var(--sel-h, 7rem) + 2.5rem); }
-  html:has(.bulk-sel.float-bar:not([hidden])) .toasts { bottom: calc(var(--tabbar-off) + var(--sel-h, 0px) + 1.9rem); }
-  html:has(.bulk-sel.float-bar:not([hidden])) .toasts.expanded { max-height: calc(100vh - var(--tabbar-off) - var(--sel-h, 0px) - 4rem); }
+  & main:has(.bulk-sel.float-bar:not([hidden])) { padding-bottom: calc(var(--tabbar-h) + var(--sel-h, 7rem) + 2.5rem); }
 }
-@media (min-width: 721px) and (max-width: 1119px) {
+html:where([data-compact]):has(.bulk-sel.float-bar:not([hidden])) .toasts { bottom: calc(var(--tabbar-off) + var(--sel-h, 0px) + 1.9rem); }
+html:where([data-compact]):has(.bulk-sel.float-bar:not([hidden])) .toasts.expanded { max-height: calc(100vh - var(--tabbar-off) - var(--sel-h, 0px) - 4rem); }
+@media (min-width: 721px) { :where(html[data-compact]) {
   .queue-table :is(th, td):is(.c-preset, .c-res, .c-resolution, .c-bitrate, .c-state, .c-at, .c-kept) { display: none; }
   .queue-table .col-resize { display: none; }
   .queue-table th.c-file { width: 100%; }
@@ -980,7 +988,7 @@ th[data-col="state"], th[data-col="status"] { --col-min: 6.5rem; }
   .entry-meta > span::before { content: "·"; display: inline-block; width: .9rem; text-align: center; }
   .row-btns { display: none; }
   .row-menu-btn { display: inline-flex; }
-}
+} }
 
 /* ─── Settings and presets ─────────────────────────────────────────────────── */
 /* Settings → Files page */
@@ -1322,11 +1330,11 @@ html.panel-gutter { scrollbar-gutter: stable; }
   #replace-panel[data-size="full"] .rr-saved { display: block; grid-column: 5; grid-row: 1 / span 2; text-align: right; font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #replace-panel[data-size="full"] .rr-out-more { display: none; }
 }
-@media (min-width: 721px) and (max-width: 1000px) {
+@media (min-width: 721px) { :where(html[data-small]) {
   #replace-panel[data-size="full"] :is(.rr, .rr-head) { grid-template-columns: 1.35rem minmax(0, 1fr) minmax(0, 1fr) 5.5rem; }
   #replace-panel[data-size="full"] :is(.rr-saved, .rr-head > :last-child) { display: none; }
   #replace-panel[data-size="full"] .rr-size { white-space: normal; }
-}
+} }
 @media (min-width: 721px) {                         /* language tags: only the two names */
   #replace-panel[data-mode="rename"][data-size="full"] :is(.rr, .rr-head) { grid-template-columns: 1.35rem minmax(0, 1fr) minmax(0, 1fr); }
   #replace-panel[data-mode="rename"][data-size="full"] .rr-head > :nth-child(n + 4) { display: none; }
@@ -1402,8 +1410,8 @@ html.panel-gutter { scrollbar-gutter: stable; }
 .table-view[open] .when-closed, .table-view:not([open]) .when-open { display: none; }
 
 /* ─── Tablets ──────────────────────────────────────────────────────────────── */
-@media (max-width: 1100px) { .settings { grid-template-columns: 200px minmax(0, 1fr); gap: 1.25rem; } }
-@media (max-width: 1000px) {
+:where(html[data-compact]) { .settings { grid-template-columns: 200px minmax(0, 1fr); gap: 1.25rem; } }
+:where(html[data-small]) {
   .compat-from { position: static; margin-top: .6rem; }
   .range-head { display: none; }                   /* Settings → Pages: name and buttons, the two amounts below */
   .range-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -1419,6 +1427,7 @@ html.panel-gutter { scrollbar-gutter: stable; }
   html.nav-hidden { --tabbar-off: env(safe-area-inset-bottom); }
   html.nav-hidden .tabbar { transform: translateY(calc(100% + 1rem + env(safe-area-inset-bottom))); }
   .sidebar, .settings-head { display: none; }
+  .side-split { display: none; }
   .phone-only { display: revert; }
   .phone-label { display: inline; color: var(--muted); }
   .wide-only { display: none !important; }
@@ -1671,7 +1680,7 @@ code.copyable { display: block; padding: .5rem .65rem; margin: .35rem 0; overflo
 .api-tokens time { white-space: nowrap; }
 .settings-main .hint + .table-wrap, .settings-main .table-wrap + form { margin-top: .7rem; }
 .api-tokens td.nowrap, .api-ref td.nowrap { white-space: nowrap; }
-@media (max-width: 1000px) {         /* phones and tablets: one block per token / endpoint instead of a wide table */
+:where(html[data-small]) {         /* phones and tablets: one block per token / endpoint instead of a wide table */
   .api-tokens thead, .api-ref thead { display: none; }
   .api-tokens, .api-tokens tbody, .api-tokens tr, .api-tokens td,
   .api-ref, .api-ref tbody, .api-ref tr, .api-ref td { display: block; width: auto; }
@@ -1804,7 +1813,7 @@ input.medium { max-width: 26rem; }
 .set-control { margin-top: .5rem; }
 .set-more > * { margin: .5rem 0 0; }
 .set .checks { margin: .5rem 0 0; }
-@media (min-width: 1000px) {
+:where(html:not([data-small])) {
   .set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1.5rem; }
   .set-row > .set-control { margin: 0; max-width: 27rem; }
   .set-row.set-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }

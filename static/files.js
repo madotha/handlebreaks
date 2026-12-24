@@ -20,7 +20,7 @@
   const form = $("#queue-form");
   if (!form) return;
   const PHONE = window.matchMedia("(max-width: 720px)");
-  const SMALL = window.matchMedia("(max-width: 1000px)");       // the folder pane is a drawer (style.css)
+  const SMALL = window.Shell.query("small");       // the folder pane is a drawer (style.css)
   const content = $("[data-content]"), tree = $("[data-tree]"), panes = $("[data-files-panes]");
   const filterForm = $("[data-filter-form]"), search = $("[data-files-search]");
   const csrf = form.querySelector('input[name="csrf"]').value;

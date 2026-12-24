@@ -34,6 +34,43 @@
     };
     applyMotion();
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applyMotion);
+    /* The sidebar: its width and whether it is the narrow rail, by the window's width until the user chooses
+       (localStorage "side:width", "side:mode"; static/sidebar.js). The page always keeps ROOM. The marks on
+       <html> tell style.css and the scripts (Shell.query()) how much room the page has. */
+    window.Shell = (function () {
+      var r = document.documentElement, S = { NORMAL: 248, LEAST: 200, MOST: 480, RAIL: 72, ROOM: 650, state: {} }, asked = [];
+      function get(k) { try { return localStorage.getItem(k); } catch (e) { return S["_" + k] || null; } }
+      function set(k, v) { S["_" + k] = v; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+      function byWidth() { return innerWidth < 1280; }
+      S.apply = function () {
+        var vw = innerWidth, phone = vw <= 720, most = Math.min(S.MOST, vw - S.ROOM), can = !phone && most >= S.NORMAL, mode = get("side:mode");
+        var rail = !phone && (!can || (mode ? mode === "rail" : byWidth()));
+        var width = Math.min(most, Math.max(S.LEAST, Number(get("side:width")) || S.NORMAL));
+        var room = phone ? vw : vw - (rail ? S.RAIL : width);
+        S.state = { can: can, most: most, rail: rail, width: width, room: room };
+        if (can) r.style.setProperty("--side-full", width + "px");
+        r.toggleAttribute("data-rail", rail);
+        r.toggleAttribute("data-compact", phone || room < 1032);
+        r.toggleAttribute("data-small", phone || room < 929);
+        r.toggleAttribute("data-tight", !phone && room >= 1032 && room < 1168);
+        document.dispatchEvent(new CustomEvent("shellchange"));
+        asked.forEach(function (q) { if (q.was !== q.matches) { q.was = q.matches; q.calls.slice().forEach(function (f) { f(q); }); } });
+      };
+      S.resize = function (w) { set("side:width", w === null ? null : String(Math.round(Math.min(S.state.most, Math.max(S.LEAST, w))))); S.apply(); };
+      S.collapse = function (on) { if (on !== S.state.rail) { set("side:mode", on === byWidth() ? null : on ? "rail" : "full"); S.apply(); } };
+      /* Shell.query("compact" | "small" | "tight" | "rail"): like matchMedia() */
+      S.query = function (name) {
+        var q = { get matches() { return r.hasAttribute("data-" + name); }, calls: [],
+          addEventListener: function (_, f) { q.calls.push(f); }, removeEventListener: function (_, f) { q.calls = q.calls.filter(function (x) { return x !== f; }); } };
+        q.was = q.matches;
+        asked.push(q);
+        return q;
+      };
+      S.apply();
+      addEventListener("resize", S.apply);
+      addEventListener("storage", function (e) { if (e.key === null || e.key.indexOf("side:") === 0) S.apply(); });
+      return S;
+    })();
   </script>
   <meta name="application-name" content="Handlebreaks">
   <meta name="apple-mobile-web-app-title" content="Handlebreaks">

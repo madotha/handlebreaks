@@ -8,8 +8,8 @@
   document.body.append(tip);
   let target = null;
 
-  // data-rail-tip: labels of the sidebar, only needed while it is the narrow rail (style.css)
-  const rail = matchMedia("(min-width: 721px) and (max-width: 1279px)");
+  // data-rail-tip: labels of the sidebar, only needed while it is the narrow rail (window.Shell)
+  const rail = window.Shell.query("rail");
   const text = (el) => el.dataset.tip || (rail.matches ? el.dataset.railTip : "");
 
   function show(el) {

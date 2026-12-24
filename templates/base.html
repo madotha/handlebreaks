@@ -22,9 +22,9 @@
 <body class="app page-{{ request.endpoint }}"{% block body_attrs %}{% endblock %}>
   {{ sprite() }}
   <a class="skip-link" href="#main">Skip to the content</a>
-  {#- The sidebar: 248 px, below 1280 px a 72 px rail of icons (labels as tooltips, data-rail-tip),
+  {#- The sidebar (static/sidebar.js: resizable) or a 72 px rail of icons (labels as tooltips, data-rail-tip),
       on phones the tab bar at the bottom instead. static/notify.js keeps the live parts current. #}
-  <header class="sidebar">
+  <header class="sidebar" id="sidebar">
     <a class="brand" href="{{ url_for('files') }}" aria-label="Handlebreaks">
       <svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><span class="brand-name">Handlebreaks</span></a>
     <nav class="side-nav" aria-label="Pages">
@@ -56,9 +56,11 @@
       <div class="side-foot">
         <button type="button" class="icon-btn account-btn" popovertarget="account-menu" data-info-btn aria-haspopup="dialog" aria-label="Account ({{ account_user }})" data-rail-tip="Signed in as {{ account_user }}">{{ icon('user') }}<span class="side-label">{{ account_user }}</span></button>
         {{ theme_button() }}
+        <button type="button" class="icon-btn" data-side-toggle aria-controls="sidebar" aria-expanded="true" aria-label="Collapse the sidebar">{{ icon('pane') }}</button>
       </div>
     </div>
   </header>
+  <div class="side-split" data-side-split role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar" aria-label="Width of the sidebar" title="Drag to change the width · double-click: normal width"></div>
   {{ account_menu() }}
   <div class="safe-top" aria-hidden="true"></div>
   <main id="main">{# no tabindex: Safari would focus it on every click #}
@@ -97,6 +99,7 @@
     {% endfor %}
   </nav>
   <script src="{{ url_for('static', filename='motion.js') }}"></script>
+  <script src="{{ url_for('static', filename='sidebar.js') }}"></script>
   <script src="{{ url_for('static', filename='tabmarker.js') }}"></script>
   <script src="{{ url_for('static', filename='panel.js') }}"></script>
   <script src="{{ url_for('static', filename='theme.js') }}"></script>

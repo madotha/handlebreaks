@@ -297,14 +297,12 @@
 }
 
 /* The rail: the title bar holds only the logo */
-@media (min-width: 721px) and (max-width: 1279px) {
-  :where(:root[data-style="retro"]) {
-    & .brand { padding: .35rem 0; }
-    & .side-nav { padding: 0 .25rem; }
-    & .side-nav a { min-height: 2.75rem; padding: 0; }
-    & .side-end { padding-inline: 0; }
-    & .side-encode { --ring: var(--navy); --ring-rest: #fff; box-shadow: none; padding: .5rem 0; }
-  }
+:where(:root[data-style="retro"][data-rail]) {
+  & .brand { padding: .35rem 0; }
+  & .side-nav { padding: 0 .25rem; }
+  & .side-nav a { min-height: 2.75rem; padding: 0; }
+  & .side-end { padding-inline: 0; }
+  & .side-encode { --ring: var(--navy); --ring-rest: #fff; box-shadow: none; padding: .5rem 0; }
 }
 /* Menus and popups that roll open need their first state: outside :where(…), Safari ignores it in there */
 @starting-style { :root[data-style="retro"] .info-pop:popover-open { opacity: 1; transform: none; clip-path: inset(0 -4px 100% 0); } }

@@ -301,14 +301,12 @@
   :where(:root[data-style="millennium"]) .panel > :is(.head-line, .page-head):first-child :is(h2, .panel-title) { color: var(--pane); }
 }
 /* The rail: the title bar holds only the logo */
-@media (min-width: 721px) and (max-width: 1279px) {
-  :where(:root[data-style="millennium"]) {
-    & .sidebar { padding-inline: calc(.4rem + env(safe-area-inset-left)) .4rem; }
-    & .brand { margin: 0 -.4rem .6rem calc(-.4rem - env(safe-area-inset-left)); padding: calc(.5rem + env(safe-area-inset-top)) 0 .5rem; }
-    & .side-nav { padding: .25rem; }
-    & .side-nav a { min-height: 2.75rem; padding: 0; }
-    & .side-encode { --ring: #2f9e2f; --ring-rest: #fff; border: 0; background: #d6dff7; }
-  }
+:where(:root[data-style="millennium"][data-rail]) {
+  & .sidebar { padding-inline: calc(.4rem + env(safe-area-inset-left)) .4rem; }
+  & .brand { margin: 0 -.4rem .6rem calc(-.4rem - env(safe-area-inset-left)); padding: calc(.5rem + env(safe-area-inset-top)) 0 .5rem; }
+  & .side-nav { padding: .25rem; }
+  & .side-nav a { min-height: 2.75rem; padding: 0; }
+  & .side-encode { --ring: #2f9e2f; --ring-rest: #fff; border: 0; background: #d6dff7; }
 }
 /* Phones: the page title is the window's title bar, the tab bar a taskbar */
 @media (max-width: 720px) {

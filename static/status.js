@@ -18,7 +18,7 @@
   const liveUrl = script.dataset.liveUrl, queueUrl = script.dataset.queueUrl, moveUrl = script.dataset.moveUrl;
   const keysUrl = script.dataset.keysUrl;
   const PAGE = 100;                             // rows per page (webui.QUEUE_PAGE)
-  const SMALL = window.matchMedia("(max-width: 1119px)");   // selection bar and More menu (style.css)
+  const SMALL = window.Shell.query("compact");   // selection bar and More menu (style.css)
   const $ = (sel) => document.querySelector(sel);
   const panel = $("[data-current-panel]");
   const liveBox = $("[data-live]");
@@ -159,7 +159,7 @@
       document.documentElement.style.setProperty("--sel-h", `${selBar.getBoundingClientRect().height}px`);
     });
     selObs.observe(selBar);
-    // Below 1120 px: the list's filter, sorting and buttons are in the More menu (closed by the page's listeners)
+    // With little room: the list's filter, sorting and buttons are in the More menu (closed by the page's listeners)
     t.moreBtn = q("[data-more-toggle]");
     t.moreMenu = q("[data-more-menu]");
     t.setMore = (open) => { t.moreMenu.classList.toggle("open", open); t.moreBtn.setAttribute("aria-expanded", String(open)); };
@@ -221,7 +221,7 @@
         : `${n.toLocaleString()} entries are selected, ${hiddenKeys.size.toLocaleString()} of them not shown.`, button("Clear selection", t.clearSelection));
     }
 
-    // The buttons for ticked entries: always there on wide screens, below 1120 px a floating bar
+    // The buttons for ticked entries: always there on wide pages, with little room a floating bar
     // that comes with the first tick
     function showBar(n) {
       const small = SMALL.matches;

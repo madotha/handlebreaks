@@ -12,7 +12,7 @@
 //   th[data-hidden-default] are hidden until the user chooses, data-col="file" always stays.
 //   th[data-needs="900"] is hidden while the table's frame is narrower than that (px at the normal
 //   text size, wide screens only), also until the user chooses; the menu then offers "Choose by width" to go back to it.
-// - data-widths-from="1120": below that page width the table has fewer columns (Status), so the
+// - data-widths-wide: with little room (html[data-compact]) the table has fewer columns (Status), so the
 //   widths rest and the handles are hidden. "columnschange" on document: other columns are shown.
 // - Choices of version 4.13 and older (without the mark NOW) were made for a wider list: widths are
 //   made to fit once (fitOld()), and columns that need more room still hide by themselves.
@@ -34,7 +34,7 @@
     const all = heads.filter((th) => th.dataset.col);
     const g = {
       name, sel: `table[data-resizable="${name}"]`,
-      from: Number(table.dataset.widthsFrom || 721),
+      wide: "widthsWide" in table.dataset,
       widthKey: `colwidths:${name}`, hideKey: `colhidden:${name}`,
       cols: cols.map((th) => th.dataset.col),
       labels: Object.fromEntries(all.map((th) => [th.dataset.col, th.dataset.label || th.dataset.col])),
@@ -50,7 +50,7 @@
       .filter((c) => c !== "file" && c in g.index));
     document.head.append(g.sheet);
     groups[name] = g;
-    if (g.from > 721) window.matchMedia(`(min-width: ${g.from}px)`).addEventListener("change", () => render(g));
+    if (g.wide) window.Shell.query("compact").addEventListener("change", () => render(g));
     return g;
   }
 
@@ -80,7 +80,7 @@
       `${g.sel} [data-part="${c}"] { display: none; }`]);       // the same value inside a combined cell (Files on phones)
     const fixed = Object.keys(g.widths).length > 0;
     if (fixed) {
-      const T = g.sel;
+      const T = g.wide ? `:where(html:not([data-compact])) ${g.sel}` : g.sel;
       const table = shownTable(g);
       let sum = 0;
       if (table) {
@@ -96,7 +96,7 @@
         `${T} th.actions:not(.col-rest) { width: var(--actions-w, 5.2rem); }`,       // room for two buttons (Files: three); only th.col-rest takes the rest
         `${T} td:not(.sel):not(.check):not(.grip):not(.actions):not(.move) { overflow: hidden; text-overflow: ellipsis; }`,
         ...Object.entries(g.widths).filter(([c]) => c !== NOW).map(([c, w]) => `${T} th[data-col="${c}"] { width: ${w}px; }`)];
-      rules.push(`@media (min-width: ${g.from}px) {\n  ${inner.join("\n  ")}\n}`);
+      rules.push(`@media (min-width: 721px) {\n  ${inner.join("\n  ")}\n}`);
     }
     g.sheet.textContent = rules.join("\n");
     document.querySelectorAll(g.sel).forEach(checkScroll);
@@ -115,7 +115,7 @@
   // Widths of an older version: narrower in proportion if they don't fit, automatic ones if that isn't enough
   function fitOld(g, table) {
     const wrap = table.closest(".table-wrap");
-    if (!Object.keys(g.widths).length || g.widths[NOW] || !wrap || !wrap.clientWidth || innerWidth < g.from) return;
+    if (!Object.keys(g.widths).length || g.widths[NOW] || !wrap || !wrap.clientWidth || (g.wide ? document.documentElement.hasAttribute("data-compact") : !desktop.matches)) return;
     let sum = 0, slack = 0;
     const widths = {};
     table.querySelectorAll("thead th").forEach((th) => {
