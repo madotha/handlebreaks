@@ -20,7 +20,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -300,9 +302,18 @@ def _encoder_list(kind, encoder):
 CACHE_FILE = DATA_DIR / ".handbrake-cache.json"   # capabilities and built-in presets per HandBrakeCLI build
 
 
+_CACHE_LOCK = threading.Lock()
+
+
 def _disk_cache(name, compute):
     """compute() once per HandBrakeCLI build (path, size, date), kept in CACHE_FILE, so
-    restarts don't have to ask HandBrakeCLI again (about a second)."""
+    restarts don't have to ask HandBrakeCLI again (it takes seconds). A second caller waits for the
+    first one's answer instead of asking, too."""
+    with _CACHE_LOCK:
+        return _cached(name, compute)
+
+
+def _cached(name, compute):
     st = os.stat(HANDBRAKE)
     build = [HANDBRAKE, st.st_size, st.st_mtime_ns, CAPS_VERSION]
     try:
@@ -341,10 +352,10 @@ def _capabilities():
         "mixdowns": _help_list(text, "Format(s) for audio downmixing/upmixing:"),
         "encoder_presets": {}, "encoder_tunes": {}, "encoder_profiles": {}, "encoder_levels": {},
     }
-    for enc in caps["video_encoders"]:          # one value per line below the heading
-        for kind in ("preset", "tune", "profile", "level"):
-            values = _encoder_list(kind, enc)
-            if values:
+    asked = [(kind, enc) for enc in caps["video_encoders"] for kind in ("preset", "tune", "profile", "level")]
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as pool:      # about 70 calls, most of each is waiting
+        for (kind, enc), values in zip(asked, pool.map(lambda a: _encoder_list(*a), asked)):
+            if values:                          # one value per line below the heading
                 caps[f"encoder_{kind}s"][enc] = values
     blocks = _help_blocks(text)
     caps["filters"] = {}

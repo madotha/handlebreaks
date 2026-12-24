@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- When Handlebreaks was updated while a page was open, that page says so and offers to reload it.
+
+### Changed
+- The preset pages open right away after an update of HandBrakeCLI, too. What it can do is now read when the web UI starts, in about a third of the time, instead of when the first preset is opened.
+- Styles and scripts are sent compressed, about a quarter of the size. This helps on the first visit after an update, especially over a slow connection.
+
 ## [4.14.0] - 2026-12-24
 
 The web UI has a new design on every page. Nothing has to be done by hand when updating. Reload pages that are still open from the version before.

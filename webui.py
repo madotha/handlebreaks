@@ -1068,7 +1068,7 @@ def events():
             item["where"], item["file"] = entry_parts(evs[0]["key"])
         items.append(item)
     items.sort(key=lambda i: i["id"])
-    return {"last": last, "seconds": notify_seconds(),
+    return {"version": STATIC_V, "last": last, "seconds": notify_seconds(),
             "errors_stay": (enc.CONFIG.get("NOTIFY_ERRORS_STAY") or "1").strip() != "0", "events": items,
             "nav": nav_state()}
 
@@ -1739,7 +1739,7 @@ def inject():
             "date_format": date_format(), "ui": appearance(),
             "keep_originals": (enc.CONFIG.get("KEEP_ORIGINALS") or "1").strip() != "0",
             "rename_languages": enc.languages_on(),
-            "in_docker": Path("/.dockerenv").exists(), "account_user": session.get("auth_user")}
+            "in_docker": Path("/.dockerenv").exists(), "static_v": STATIC_V, "account_user": session.get("auth_user")}
 
 
 # Display names for ffprobe codec names; anything else is shown in upper case
@@ -1908,7 +1908,29 @@ def static_cache(resp):
     (without ?v=, or an old version) are still checked with the server each time."""
     if request.endpoint == "static" and resp.status_code == 200 and request.args.get("v") == STATIC_V:
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if resp.mimetype in PACKED_TYPES:
+            pack_static(resp)
     return resp
+
+
+PACKED_TYPES = ("text/css", "text/javascript", "application/javascript", "image/svg+xml")
+_PACKED = {}                                    # static file -> its content, gzipped (files don't change while we run)
+
+
+def pack_static(resp):
+    """Send a style sheet, script or SVG gzipped (about a quarter of the size)."""
+    resp.headers["Vary"] = "Accept-Encoding"
+    if request.method != "GET" or "gzip" not in request.headers.get("Accept-Encoding", "") or "Range" in request.headers:
+        return
+    name = request.view_args["filename"]
+    if name not in _PACKED:
+        _PACKED[name] = gzip.compress((Path(app.static_folder) / name).read_bytes(), compresslevel=9, mtime=0)
+    resp.response.close()                       # the opened file
+    resp.direct_passthrough = False
+    resp.set_data(_PACKED[name])
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.headers.pop("ETag", None)              # it stands for the unpacked file
+    resp.headers.pop("Accept-Ranges", None)
 
 
 def no_cache(resp):
@@ -4365,6 +4387,17 @@ def preset_edit(pid):
         shares=usage.get(pid, []), is_default=pid == default)
 
 
+def learn_handbrake():
+    """Ask HandBrakeCLI what it can do as soon as the web UI starts (only new after an update of
+    HandBrakeCLI, see presets._disk_cache()), so that nobody waits for it when opening a preset."""
+    try:
+        enc.apply_config(enc.load_config())
+        presets.editor_capabilities(encodes_here())
+        presets.builtin_presets()
+    except (SystemExit, Exception) as e:        # not set up yet, HandBrakeCLI broken: the page then says so
+        print(f"HandBrakeCLI's abilities couldn't be read yet: {e}", file=sys.stderr, flush=True)
+
+
 def encodes_here():
     """True if this machine's HandBrakeCLI is the one that encodes: always natively, in
     Docker only with WORKER_ENABLED (the environment variable wins, like for the worker)."""
@@ -5002,6 +5035,7 @@ def main():
     threading.Thread(target=replace_sync_loop, daemon=True).start()
     threading.Thread(target=originals_purge_loop, daemon=True).start()
     threading.Thread(target=event_loop, daemon=True).start()
+    threading.Thread(target=learn_handbrake, daemon=True).start()
     try:
         from waitress import serve
     except ImportError:

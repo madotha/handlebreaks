@@ -50,7 +50,7 @@
     live.forEach((t, i) => { t.hidden = i < waiting; });   // the oldest wait; a hidden one's bar doesn't run
     box.classList.toggle("expanded", expanded);
     more.hidden = !expanded && waiting <= 0;
-    clear.hidden = !box.querySelector(".toast");    // stays until the last one has faded out, so nothing jumps
+    clear.hidden = !list.querySelector(".toast");    // stays until the last one has faded out, so nothing jumps
     more.textContent = expanded ? "Show fewer" : `+${waiting} more`;
     more.setAttribute("aria-label", expanded ? "Show fewer notifications" : `Show ${waiting} more notification${waiting === 1 ? "" : "s"}`);
   }
@@ -249,6 +249,33 @@
     });
   };
 
+  // The web UI was updated since this page was loaded (its files have another version): say so, once per
+  // version. The page keeps working as well as it can, so reloading stays the user's choice.
+  let told = box.dataset.version;
+  function updated(version) {
+    if (!version || version === told) return;
+    told = version;
+    const old = box.querySelector(".toast-update");
+    if (old) old.remove();
+    if (version === box.dataset.version) return;     // back to the version this page is from
+    const t = el("div", "toast toast-info toast-update"), mark = el("span", "toast-icon"), body = el("div", "toast-body");
+    mark.append(icon("refresh"));
+    body.append(el("strong", "toast-title", "Handlebreaks was updated"), el("span", "toast-text", "This page is still from the version before."));
+    const go = el("button", "", "Reload the page");
+    go.type = "button";
+    go.addEventListener("click", () => location.reload());
+    body.append(go);
+    const actions = el("div", "toast-actions"), close = el("button", "icon-btn");
+    close.type = "button";
+    close.setAttribute("aria-label", "Close");
+    close.dataset.tip = "Close";
+    close.append(icon("close"));
+    close.addEventListener("click", () => t.remove());
+    actions.append(close);
+    t.append(mark, body, actions);
+    box.prepend(t);
+  }
+
   let busy = false;
   async function poll() {
     if (busy || document.hidden) return;
@@ -259,6 +286,7 @@
       if (!r.ok) return;
       const data = await r.json();
       if (data.nav) navState(data.nav);
+      updated(data.version);
       const now = seen();                           // another tab may have shown some meanwhile
       if (after === null || now === null || now > data.last) {   // first visit or the database was reset: start now
         remember(data.last);

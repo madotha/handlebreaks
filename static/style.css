@@ -318,6 +318,7 @@ label.inline { display: inline-flex; align-items: center; gap: .5rem; font-size:
 .toast-where, .toast-time { font-size: .78rem; color: var(--muted); }
 .toast-file, .toast-text { color: var(--muted); overflow-wrap: anywhere; }
 .toast-actions { display: flex; gap: .1rem; }
+.toast-update .toast-body > button { --control-h: 2.1rem; justify-self: start; align-self: flex-start; margin-top: .55rem; }
 .toast.leaving { opacity: 0; transform: var(--row-away); }
 @keyframes toast-in { from { opacity: var(--toast-from, 0); translate: var(--bar-away); } }
 /* Time left until the popup hides (static/notify.js hides it when the animation ends) */

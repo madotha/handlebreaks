@@ -92,7 +92,7 @@
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
-  <section class="toasts" data-toasts data-events-url="{{ url_for('events') }}" aria-live="polite" aria-label="Notifications"></section>
+  <section class="toasts" data-toasts data-events-url="{{ url_for('events') }}" data-version="{{ static_v }}" aria-live="polite" aria-label="Notifications"></section>
   <nav class="tabbar" aria-label="Pages">
     {% for endpoint, label, ico, active in nav %}
       <a href="{{ url_for(endpoint) }}" {% if request.endpoint in active %}aria-current="page"{% endif %}{{ nav_state(endpoint) }}><span class="tab-icon">{{ icon(ico) }}{{ nav_badge(endpoint) }}</span>{{ label }}</a>
