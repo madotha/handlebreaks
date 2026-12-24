@@ -183,6 +183,7 @@
     set("pct", e.pct_text);
     set("file", e.file);
     set("info", e.info);
+    card.style.setProperty("--p", e.pct);        // the ring of the narrow sidebar
     card.querySelector("[data-se-bar]").style.width = `${e.pct}%`;
   };
 
@@ -254,7 +255,7 @@
     busy = true;
     try {
       const after = seen();
-      const r = await window.pollFetch(after === null ? url : `${url}?after=${after}`, { headers: { Accept: "application/json" } });
+      const r = await window.backgroundFetch(after === null ? url : `${url}?after=${after}`, { headers: { Accept: "application/json" } });
       if (!r.ok) return;
       const data = await r.json();
       if (data.nav) navState(data.nav);

@@ -47,7 +47,7 @@
     {% endif %}
     <div class="side-end">
       {%- set se = encode_view() %}
-      <a class="side-encode{{ ' held' if se and se.held }}" href="{{ url_for('status') }}" data-side-encode data-rail-tip="{{ se.tip if se }}" {% if not se %}hidden{% endif %}>
+      <a class="side-encode{{ ' held' if se and se.held }}" href="{{ url_for('status') }}" data-side-encode data-rail-tip="{{ se.tip if se }}" style="--p: {{ se.pct if se else 0 }}" {% if not se %}hidden{% endif %}>
         <span class="se-line"><span class="se-label" data-se-label>{{ se.label if se }}</span><strong class="se-pct" data-se-pct>{{ se.pct_text if se }}</strong></span>
         <span class="se-file" data-se-file>{{ se.file if se }}</span>
         <span class="meter"><span data-se-bar style="width: {{ se.pct if se else 0 }}%"></span></span>

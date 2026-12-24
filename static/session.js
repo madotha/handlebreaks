@@ -18,5 +18,8 @@
   // them itself and logs an error. The caller catches the AbortError like a lost connection.
   let polls = new AbortController();
   window.pollFetch = (url, options) => window.fetch(url, { ...options, signal: polls.signal });
+  // The same for what a page asks by itself, without the user doing anything: such a request doesn't
+  // extend the sign-in and never writes its cookie (webui.py should_set_cookie()).
+  window.backgroundFetch = (url, options = {}) => window.pollFetch(url, { ...options, headers: { ...options.headers, "X-Background": "1" } });
   window.addEventListener("beforeunload", () => { polls.abort(); polls = new AbortController(); });   // (new: the user may stay)
 })();

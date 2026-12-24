@@ -624,7 +624,7 @@
       const path = focus && focus.dataset.path, box = tree.closest(".folder-pane, .sp-body"), top = box ? box.scrollTop : 0;
       tree.innerHTML = lastHtml.tree = html;
       if (box) box.scrollTop = top;
-      if (focus) { const li = visibleItem(path || state.folder); setStop(li); li.focus({ preventScroll: true }); }
+      if (focus) { const li = visibleItem(path || state.folder); setStop(li); if (li) li.focus({ preventScroll: true }); }
     }
     markCurrent(state.folder);
     if (!tree.contains(document.activeElement)) setStop(visibleItem(state.folder));

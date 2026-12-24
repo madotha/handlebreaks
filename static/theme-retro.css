@@ -303,7 +303,7 @@
     & .side-nav { padding: 0 .25rem; }
     & .side-nav a { min-height: 2.75rem; padding: 0; }
     & .side-end { padding-inline: 0; }
-    & .side-encode { box-shadow: none; padding: .5rem 0; }
+    & .side-encode { --ring: var(--navy); --ring-rest: #fff; box-shadow: none; padding: .5rem 0; }
   }
 }
 /* Menus and popups that roll open need their first state: outside :where(…), Safari ignores it in there */

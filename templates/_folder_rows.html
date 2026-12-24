@@ -3,13 +3,13 @@
 {% from "_icons.html" import icon %}
 {% for f in level.folders %}
   {# The link covers the row (style.css), so a click anywhere but on the box and the button opens the folder #}
-  <li class="fr-row{{ ' no-match' if not f.matches }}{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}">
+  <li class="fr-row{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}">
     <input type="checkbox" name="folder" value="{{ f.path }}" data-count="{{ f.selectable }}" aria-label="Select all {{ 'matching ' if filters }}files in {{ f.name }}"{% if not f.selectable %} disabled data-locked{% endif %}>
     <a class="fr-name" href="{{ url_for('files', folder=f.path, **link_args) }}"="{{ f.path }}">{{ f.name|wbr }}</a><span class="ft-picked" data-picked hidden></span>
     {% if f.offline %}<span class="ft-offline" title="This share isn't reachable at the moment">Not reachable</span>{% endif %}
     {% if f.states %}<span class="dir-counts">{% for n, label in f.states %}{{ n|count }} {{ label }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
     <button type="button" class="icon-btn" value="{{ f.path }}" data-scan-path data-files="{{ f.count }}" aria-label="Scan {{ f.name }} again" data-tip="Scan this folder again (re-reads its files with ffprobe)">{{ icon('refresh') }}</button>
-    {% if filters %}<span class="fr-matches">{% if f.matches %}{{ f.matches|count }} {{ 'match' if f.matches == 1 else 'matches' }} · {{ f.match_size|size }}{% else %}No match{% endif %}</span>
+    {% if filters %}<span class="fr-matches">{{ f.matches|count }} {{ 'match' if f.matches == 1 else 'matches' }} · {{ f.match_size|size }}</span>
     {% elif f.unscanned %}<span class="fr-matches">Not scanned yet</span>
     {% else %}<span class="fr-share" title="{{ f.optimized|count }} of {{ f.count|count }} optimized"><span class="opt-bar" aria-hidden="true">{% for part, n in [('good', f.optimized), ('other', f.other), ('unknown', f.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
     <strong class="fr-pct">{{ f.pct }} %</strong></span>

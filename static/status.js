@@ -46,9 +46,9 @@
     $("[data-live-lost]").hidden = failed < 2;
   }
   // {ok, status, headers, text}; throws NoConnection
-  async function request(url, options) {
+  async function request(url, options, background) {
     try {
-      const r = await (options && options.method ? fetch : window.pollFetch)(url, options);
+      const r = await (background ? window.backgroundFetch : options && options.method ? fetch : window.pollFetch)(url, options);
       const text = await r.text();
       connection(true);
       return { ok: r.ok, status: r.status, redirected: r.redirected, headers: r.headers, text };
@@ -120,13 +120,13 @@
       line = job.catch(() => {});
       return job;
     }
-    async function fetchRows({ append, moved, plain }, mine) {
+    async function fetchRows({ append, moved, plain, background }, mine) {
       if (drag) await drag.over;                  // the rows stay put under a dragged one
       if (mine !== asked || !section.isConnected) return;
       const open = Math.max(PAGE, Math.ceil(entryCount() / PAGE) * PAGE);    // as many rows as are open now
       const params = { ...listParams(), offset: append ? entryCount() : 0, limit: append || plain ? PAGE : open };
       if (filterForm.dataset.sort) { params.sort = filterForm.dataset.sort; params.dir = filterForm.dataset.dir; }   // keep the column sort
-      const r = await request(`${queueUrl}?${new URLSearchParams(params)}`);
+      const r = await request(`${queueUrl}?${new URLSearchParams(params)}`, {}, background);
       if (drag) await drag.over;
       if (!r.ok || mine !== asked || !section.isConnected) return;
       showRows(r.text, { append, moved, plain });
@@ -601,7 +601,7 @@
     }
   }
   async function update(force) {
-    const r = await request(liveUrl);
+    const r = await request(liveUrl, {}, true);
     if (!r.ok) return;
     const s = JSON.parse(r.text);
     const cur = s.current, key = cur ? cur.key : "";
@@ -625,7 +625,7 @@
     const count = s.counts[T.view] || 0;
     const changed = T.viewCount !== null && count !== T.viewCount;
     T.viewCount = count;
-    if (force || next || changed || (order && T.view === "queue")) await T.reload();
+    if (force || next || changed || (order && T.view === "queue")) await T.reload({ background: true });
   }
 
   // ─── Switching tabs in place ───────────────────────────────────────────────
@@ -644,10 +644,10 @@
   }
 
   // The section of the page at url, as HTML (null: not a Status page, e.g. the sign-in page)
-  function fetchTab(url) {
+  function fetchTab(url, background) {
     if (loading.has(url)) return loading.get(url);
     const p = (async () => {
-      const r = await request(url, { headers: { Accept: "text/html" } });
+      const r = await request(url, { headers: { Accept: "text/html" } }, background);
       if (!r.ok || r.redirected) return null;
       const doc = new DOMParser().parseFromString(r.text, "text/html");
       const sec = doc.querySelector("[data-status-tab]");
@@ -666,7 +666,7 @@
   }
   const tabUrls = () => [...document.querySelectorAll(".view-tabs a")].map((a) => keyOf(a.href));
   function prefetch(url) {
-    if (url !== shownUrl && !fresh(url) && !document.hidden) fetchTab(url);
+    if (url !== shownUrl && !fresh(url) && !document.hidden) fetchTab(url, true);
   }
 
   function swap(html, focusSel) {

@@ -83,6 +83,11 @@ class SessionInterface(SecureCookieSessionInterface):
     def get_cookie_secure(self, app):
         return request.is_secure or super().get_cookie_secure(app)
 
+    def should_set_cookie(self, app, session):
+        """Requests a page makes by itself (session.js backgroundFetch) never write the cookie: one that is
+        still running while the user signs out would bring the old sign-in back."""
+        return "X-Background" not in request.headers and super().should_set_cookie(app, session)
+
 
 app.session_interface = SessionInterface()
 
@@ -2473,7 +2478,8 @@ def sort_state(src, name, fields=None):
     one remembered in the session, so it survives switching pages and reloading."""
     if "sort" in src:
         sort = sort_args(src, fields)
-        session[f"sort:{name}"] = sort
+        if session.get(f"sort:{name}") != sort:
+            session[f"sort:{name}"] = sort
         return sort
     return sort_args(session.get(f"sort:{name}", {}), fields)
 
@@ -2645,7 +2651,8 @@ def folder_counter(path, filters, queued):
     those of them that aren't queued yet."""
     FOLDER_TREES.used = time.monotonic()
     tree = folder_tree(path)
-    sums, found = tree["sums"], folder_tree(path, filters)["sums"] if filters else tree["sums"]
+    shown_tree = folder_tree(path, filters) if filters else tree
+    sums, found = tree["sums"], shown_tree["sums"]
     in_queue, failed = folder_marks({}, queued)
     shown_queue = folder_marks(filters, queued)[0] if filters else in_queue
     offline = offline_prefixes()
@@ -2657,7 +2664,7 @@ def folder_counter(path, filters, queued):
                 "optimized": good, "unknown": unknown, "other": count - good - unknown, "added": added, "own": own,
                 "pct": good * 100 // count if count else None, "matches": shown[0], "match_size": shown[1],
                 "own_matches": shown[7], "selectable": shown[0] - shown_queue[folder],
-                "has_folders": bool(tree["kids"].get(folder)), "offline": folder.split("/", 1)[0] in offline,
+                "has_folders": bool(shown_tree["kids"].get(folder)), "offline": folder.split("/", 1)[0] in offline,
                 "unscanned": not count,
                 "states": [(n, label) for n, label in ((offered, "offered"), (in_queue[folder], "queued"),
                                                        (waiting, "to review"), (failed[folder], "failed")) if n]}
@@ -2667,27 +2674,35 @@ def folder_counter(path, filters, queued):
 FOLDER_ORDER = {"size": 1, "added": 6}          # columns that also sort folders: place in folder_tree()'s sums
 
 
+def matching_folders(paths, path, filters):
+    """Those of the subfolders of path that hold a file the filters show."""
+    if not filters:
+        return paths
+    found = folder_tree(path, filters)["sums"]
+    return [p for p in paths if p in found]
+
+
 def folder_level(path, filters, queued, offset=0, sort=None, count=0):
-    """A page (FOLDER_PAGE, or count if more are shown already) of a folder's subfolders (folder_counter()): {"folders", "total", "matching" (how many
-    have matches), "prev" and "next" (offsets of the pages around it, or None)}. Folders without
-    a match are included. The shares (path "") are never paged and include those without files."""
+    """A page (FOLDER_PAGE, or count if more are shown already) of a folder's subfolders (folder_counter()): {"folders", "total" and
+    "all" (how many there are with a match, and in all), "prev" and "next" (offsets of the pages around it,
+    or None)}. With filters only the folders with a match. The shares (path "") are never paged and, without
+    filters, include those without files."""
     sort = sort or {}
     tree = folder_tree(path)
     paths = subfolders(tree, path)
     if not path:                                # also shares that weren't scanned yet
         paths = sorted(set(paths) | set(enc.ROOT_CANDIDATES), key=lambda p: natural(folder_name(p)))
-    sums, field, down = tree["sums"], sort.get("sort"), sort.get("dir") == "desc"
+    sums, field, down, every = tree["sums"], sort.get("sort"), sort.get("dir") == "desc", len(paths)
+    paths = matching_folders(paths, path, filters)
     if field in FOLDER_ORDER:
         paths = sorted(paths, key=lambda p: sums.get(p, NO_SUMS)[FOLDER_ORDER[field]], reverse=down)
     elif field == "status":                     # by optimized share
         paths = sorted(paths, key=lambda p: sums[p][2] / sums[p][0] if p in sums else 0, reverse=down)
     elif field == "name" and down:
         paths = paths[::-1]
-    found = folder_tree(path, filters)["sums"] if filters else sums
     end = offset + max(count, FOLDER_PAGE) if path else len(paths)
     numbers = folder_counter(path, filters, queued)
-    return {"folders": [numbers(p) for p in paths[offset:end]], "total": len(paths),
-            "matching": sum(1 for p in paths if p in found), "shown": min(end, len(paths)),
+    return {"folders": [numbers(p) for p in paths[offset:end]], "total": len(paths), "all": every, "shown": min(end, len(paths)),
             "prev": max(offset - FOLDER_PAGE, 0) if offset else None, "next": end if end < len(paths) else None}
 
 
@@ -2702,7 +2717,7 @@ def open_tree(path, filters, queued, folder="", opened=None):
         offset, count = opened[path][0], opened[path][1] - opened[path][0]
     if folder and (not path or folder.startswith(path + "/")):
         step = "/".join(folder.split("/")[:path.count("/") + 2 if path else 1])
-        paths = subfolders(folder_tree(path), path)
+        paths = matching_folders(subfolders(folder_tree(path), path), path, filters)
         if path and step in paths and not offset <= paths.index(step) < offset + max(count, FOLDER_PAGE):
             offset, count = paths.index(step) // FOLDER_PAGE * FOLDER_PAGE, 0
     level = folder_level(path, filters, queued, offset, count=count)
@@ -3011,7 +3026,7 @@ def files_page(tree=True):
         library_files=everything["n"], sort_fields=[(f, label) for f, (label, _) in SORT_FIELDS.items()],
         state={"folder": path, "name": folder["name"], "missing": missing, "sub": content["sub"], "version": folder_version(queued),
                "files": folder["count"], "matches": folder["matches"], "library_files": everything["n"], "library_matches": found,
-               "listed": content["total_files"], "folders": level["total"], "folders_matching": level["matching"],
+               "listed": content["total_files"], "folders": level["all"],
                "filters": filters, "filter_count": len(chips) - ("q" in filters), "crumbs": content["crumbs"],
                "links": urllib.parse.urlencode(links, doseq=True)})
 

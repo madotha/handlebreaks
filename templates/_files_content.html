@@ -5,7 +5,7 @@
 {% from "_file_head.html" import file_head %}
 {% set found = folder.matches if filters else folder.count %}
 <section class="folder-view{{ ' offline' if folder.offline }}" data-folder="{{ folder.path }}" data-sub="{{ sub|int }}" aria-label="{{ folder.name }}">
-  {% if filters and not found and (sub or not level.matching) %}
+  {% if filters and not found and (sub or not level.folders) %}
   <div class="fv-empty">
     <h2>No files match these filters{% if folder.path and library_matches %} in {{ folder.name }}{% endif %}</h2>
     {% if library_matches %}<p>{{ library_matches|count }} file{{ ' matches' if library_matches == 1 else 's match' }} elsewhere in the library.</p>
@@ -24,7 +24,7 @@
       <h2 tabindex="-1" data-folder-title>{{ folder.name|wbr }}</h2>
       {% if folder.offline %}<span class="ft-offline" title="Its files are listed as last scanned">Not reachable</span>{% endif %}
       <p class="fv-info">
-        {%- if filters -%}{{ folder.matches|count }} {{ 'match' if folder.matches == 1 else 'matches' }}{% if level.total %} in {{ level.matching|count }} of {{ level.total|count }} folders{% endif %}{% if folder.matches %} · {{ folder.match_size|size }}{% endif %}
+        {%- if filters -%}{{ folder.matches|count }} {{ 'match' if folder.matches == 1 else 'matches' }}{% if level.all %} in {{ level.total|count }} of {{ level.all|count }} folders{% endif %}{% if folder.matches %} · {{ folder.match_size|size }}{% endif %}
         {%- else -%}{% for n, label in folder.states %}{{ n|count }} {{ label }} · {% endfor %}{{ folder.optimized|count }} of {{ folder.count|count }} optimized · {{ folder.size|size }}{% endif -%}
       </p>
     </div>

@@ -99,7 +99,7 @@
     if (document.hidden) { schedule(); return; }
     busy = true;
     try {
-      const r = await window.pollFetch(box.dataset.url, { headers: { Accept: "application/json" } });
+      const r = await window.backgroundFetch(box.dataset.url, { headers: { Accept: "application/json" } });
       if (r.ok) {
         const p = await r.json();
         render(p);

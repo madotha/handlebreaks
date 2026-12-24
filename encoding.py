@@ -71,6 +71,7 @@ Examples
 
 __version__ = "4.13.1"
 
+import ctypes
 import fcntl
 import json
 import os
@@ -2330,6 +2331,17 @@ def write_note(s):
 
 # ─── Status ───────────────────────────────────────────────────────────────────
 
+def refresh_attributes(path):
+    """Make the next stat() and read of path see its current state. Docker Desktop shows a container
+    the size a file had when the Mac's program opened it for as long as that program keeps writing to it
+    (HandBrakeCLI: a whole encode at 0 %). statx() with AT_STATX_FORCE_SYNC asks the host again.
+    Does nothing where there is no statx() (macOS) or the file is local."""
+    try:
+        ctypes.CDLL(None).statx(-100, os.fsencode(path), 0x2000, 0x7ff, ctypes.create_string_buffer(256))
+    except (AttributeError, OSError):           # AT_FDCWD, AT_STATX_FORCE_SYNC, STATX_BASIC_STATS
+        pass
+
+
 def current_progress():
     """The file being encoded, with progress from progress.log, or None.
 
@@ -2346,6 +2358,7 @@ def current_progress():
     pauses = encode_pauses(cur["key"])
     cur["held_since"] = pauses[-1][0] if pauses and pauses[-1][1] is None else None
     cur["hold"] = hold_requested(cur["key"])  # what the web UI asked for (the worker follows within 5 s)
+    refresh_attributes(PROGRESS_LOG)
     try:
         raw = PROGRESS_LOG.read_bytes()[-2000:].decode("utf-8", "replace")
         ref = PROGRESS_LOG.stat().st_mtime    # when HandBrake last wrote: the pct, ETA and fps are of then
@@ -2448,6 +2461,7 @@ _TASKS = {}
 def task_starts():
     """[(label, start in seconds)] of the tasks in HandBrake's log of the current encode. The log
     only has times of day: a start earlier than the one before is on the next day."""
+    refresh_attributes(HANDBRAKE_LOG)
     try:
         st = HANDBRAKE_LOG.stat()
     except OSError:

@@ -1,12 +1,13 @@
 {# One level of the folder pane of the Files page (/files/tree), with the levels below it that are
-   open. Folders without a match stay in the list (.no-match). The rows are an ARIA tree: the <li> has
+   open. With filters only folders with a match. The rows are an ARIA tree: the <li> has
    the focus and the keys (static/files.js), what is in it is for the mouse only. #}
 {% from "_icons.html" import icon %}
 {% macro level_list(level, filters, current, link_args) %}
 <ul class="ft-level" data-first="{{ level.first }}" role="{{ 'group' if level.path else 'none' }}">
+  {% if filters and not level.path and not level.folders %}<li class="ft-none" role="none">No folder has a match.</li>{% endif %}
   {% if level.prev is not none %}<li class="ft-more" role="treeitem" tabindex="-1"><button type="button" tabindex="-1" class="secondary" data-tree-more="{{ url_for('files_tree', path=level.path, offset=level.prev, **link_args) }}" data-where="before">Show earlier folders</button></li>{% endif %}
   {% for f in level.folders %}
-  <li class="ft-item{{ ' no-match' if not f.matches }}{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}"
+  <li class="ft-item{{ ' offline' if f.offline }}" data-path="{{ f.path }}" data-files="{{ f.count }}" data-matches="{{ f.matches }}"
       role="treeitem" tabindex="-1" aria-level="{{ f.path.count('/') + 1 }}" aria-label="{{ f.name }}, {% if f.offline %}not reachable, {% endif %}{% if filters %}{{ f.matches|count }} {{ 'match' if f.matches == 1 else 'matches' }}{% elif f.unscanned %}not scanned yet{% else %}{{ f.pct }} % optimized{% endif %}"
       {%- if f.has_folders %} aria-expanded="{{ 'true' if f.open else 'false' }}"{% endif %}{% if f.path == current %} aria-current="true"{% endif %}>
     <div class="ft-row">
@@ -15,7 +16,7 @@
       <a class="ft-name" href="{{ url_for('files', folder=f.path, **link_args) }}"="{{ f.path }}" tabindex="-1">{{ f.name|wbr }}</a>
       <span class="ft-picked" data-picked hidden></span>
       {% if f.offline %}<span class="ft-offline" title="This share isn't reachable at the moment">Not reachable</span>{% endif %}
-      {% if filters %}<span class="ft-matches">{% if f.matches %}{{ f.matches|count }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">no match</span>{% endif %}</span>
+      {% if filters %}<span class="ft-matches">{{ f.matches|count }}</span>
       {% elif f.unscanned %}<span class="ft-pct muted" title="Not scanned yet">–</span>
       {% else %}<span class="opt-bar" aria-hidden="true">{% for part, n in [('good', f.optimized), ('other', f.other), ('unknown', f.unknown)] if n %}<span class="viz-{{ part }}" style="flex-grow: {{ n }}"></span>{% endfor %}</span>
       <span class="ft-pct" title="{{ f.optimized|count }} of {{ f.count|count }} optimized">{{ f.pct }} %</span>{% endif %}

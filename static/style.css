@@ -185,8 +185,13 @@ body.app { padding-left: var(--side-w); background: var(--wash) no-repeat var(--
   .side-nav .nav-badge, .side-nav .nav-dot { position: absolute; margin: 0; top: -.1rem; right: -.1rem; }
   .side-nav .nav-dot { top: .5rem; right: .7rem; }
   .side-encode { padding: .5rem 0; border: 0; background: none; box-shadow: none; }
-  .side-encode .se-line { justify-content: center; }
-  .se-pct { font-size: .8125rem; }
+  .side-encode .se-line { position: relative; place-self: center; align-items: center; justify-content: center; width: 3rem; height: 3rem; }
+  .side-encode .se-line::before { content: ""; position: absolute; inset: 0; border-radius: 50%;    /* the progress as a ring around the number */
+    background: conic-gradient(var(--ring, var(--accent)) calc(var(--p, 0) * 1%), var(--ring-rest, var(--border)) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)); }
+  .side-encode.held .se-line::before { --ring: var(--muted); }
+  .se-pct { font-size: .7rem; letter-spacing: -.02em; }
   .side-foot { flex-direction: column; gap: .35rem; }
   .side-foot .icon-btn, .side-foot .account-btn { width: 2.75rem; height: 2.375rem; padding: 0; }
 }
@@ -533,7 +538,8 @@ a.sort-link.active, th[aria-sort="ascending"], th[aria-sort="descending"] { colo
 .ft-picked { flex: none; padding: .08rem .42rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-text); font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ft-offline { flex: none; padding: .1rem .5rem; border-radius: var(--radius-pill); background: var(--warn-bg); color: var(--warn); font-size: .75rem; font-weight: 650; }
 .ft-item.offline > .ft-row > :is(.opt-bar, .ft-pct) { display: none; }
-:is(.no-match, .offline) > .ft-row > .ft-name, .fr-row:is(.no-match, .offline) > .fr-name { color: var(--muted); }
+.ft-item.offline > .ft-row > .ft-name, .fr-row.offline > .fr-name { color: var(--muted); }
+.ft-none { padding: .4rem .5rem; font-size: .85rem; color: var(--muted); }
 
 /* The shown folder: header, subfolders, files */
 .opt-bar { display: inline-flex; gap: 2px; width: 72px; height: 6px; }

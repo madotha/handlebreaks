@@ -10,7 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 The web UI has a new design on every page. Nothing has to be done by hand when updating. Reload pages that are still open from the version before.
 
 ### Added
-- **Sidebar**: shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left. A click on a share opens its files. The account menu with **Sign out** is at its bottom, on phones below the list of settings pages.
+- **Sidebar**: shows how much of each share is optimized and, on every page but Status, the running encode with its progress and time left (on narrower windows a ring that fills up). A click on a share opens its files. The account menu with **Sign out** is at its bottom, on phones below the list of settings pages.
 - **Files, folders**: a list of the folders at the left, resizable and hideable. The arrow opens subfolders, the box ticks the whole folder, the name shows it at the right. It works with the arrow keys, Space and Enter. On tablets it is a drawer, on phones the folders open one after the other. Every folder has its own address that can be bookmarked.
 - **Files, selection**: ticks stay while you open other folders, filter, search or load more, and over a reload. **Review** lists what is ticked by folder, says what will be queued and what is left out, and removes single entries.
 - **Files, search**: applies while typing, **Include subfolders** lists all files below a folder, and the folder list shows how many files match in each folder. Where nothing matches, the page says what each filter finds on its own.
@@ -35,6 +35,7 @@ The web UI has a new design on every page. Nothing has to be done by hand when u
 - **API**: `POST /replace` makes the same checks as the panel, except whether ffprobe can read the encode. It refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, when a file with the new name is in the folder, or when the encode was made from another file with the same name. If a replace can't be saved, none of the request is started.
 
 ### Fixed
+- With the web UI in Docker Desktop and the encoding on the Mac, the running encode could stay at 0 % and "Starting" for its whole duration. Seen with Docker Desktop 4.103.
 - Deleting an encode no longer removes one that is just replacing another file of the same name, or one that was encoded again after the list was shown.
 - Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
 - Files: during the first scan of a library, the page could fail to load.
@@ -44,6 +45,9 @@ The web UI has a new design on every page. Nothing has to be done by hand when u
 - Preset editor: after a mistake in the JSON the text to correct was folded away.
 - Settings: **Reset to default** for an accent color or other choice showed the wrong one until it was saved, and a theme had no such link at all.
 - Settings → Replace was wider than a phone's screen.
+
+### Security
+- Signing out at the very moment a page updated in the background could leave the browser signed in. Background updates no longer touch the sign-in. An open tab alone therefore no longer extends **Stay signed in**; using the pages still does.
 
 ## [4.13.1] - 2026-12-18
 

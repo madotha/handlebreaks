@@ -307,7 +307,7 @@
     & .brand { margin: 0 -.4rem .6rem calc(-.4rem - env(safe-area-inset-left)); padding: calc(.5rem + env(safe-area-inset-top)) 0 .5rem; }
     & .side-nav { padding: .25rem; }
     & .side-nav a { min-height: 2.75rem; padding: 0; }
-    & .side-encode { border: 0; background: #d6dff7; }
+    & .side-encode { --ring: #2f9e2f; --ring-rest: #fff; border: 0; background: #d6dff7; }
   }
 }
 /* Phones: the page title is the window's title bar, the tab bar a taskbar */

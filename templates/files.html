@@ -44,7 +44,7 @@
     <button type="button" class="secondary folders-btn" data-pane-show aria-controls="folder-pane" aria-expanded="false">{{ icon('pane') }}Folders<span class="badge" data-pane-picked hidden></span></button>
     <input type="search" name="q" form="filter-form" value="{{ q }}" placeholder="Search in {{ folder.name if current else 'the library' }}" aria-label="Search name or folder" enterkeyhint="search" autocomplete="off" data-files-search>
     <button type="button" class="secondary filter-toggle" data-filter-toggle aria-controls="filter-panel" aria-expanded="false">{{ icon('filter') }}Filters<span class="badge" data-filter-count {% if not state.filter_count %}hidden{% endif %}>{{ state.filter_count }}</span></button>
-    <label class="check sub-toggle" data-sub-box {% if not (level.total or sub) %}hidden{% endif %}><input type="checkbox" data-sub-toggle {% if sub %}checked{% endif %}> <span>Include subfolders</span></label>
+    <label class="check sub-toggle" data-sub-box {% if not (level.all or sub) %}hidden{% endif %}><input type="checkbox" data-sub-toggle {% if sub %}checked{% endif %}> <span>Include subfolders</span></label>
     <span class="files-count" data-part="sort">{% include "_files_sort.html" %}</span>
     <span class="col-menu-slot" data-col-menu="files"></span>
   </div>
