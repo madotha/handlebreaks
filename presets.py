@@ -40,7 +40,7 @@ FALLBACK = {
     "video_encoders": ["x265", "x265_10bit", "x264", "svt_av1", "svt_av1_10bit"],
     "audio_encoders": ["av_aac", "ac3", "eac3", "opus", "mp3", "flac16", "copy", "copy:aac", "copy:ac3",
                        "copy:eac3", "copy:dts", "copy:dtshd", "copy:truehd"],
-    "mixdowns": ["mono", "stereo", "dpl2", "5point1", "6point1", "7point1"],
+    "mixdowns": ["mono", "stereo", "dpl2", "3point0", "4point0", "quad", "5point1", "6point1", "7point1"],
     "encoder_presets": {"x265": ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium",
                                  "slow", "slower", "veryslow", "placebo"]},
     "encoder_tunes": {"x265": ["psnr", "ssim", "grain", "zerolatency", "fastdecode", "animation"]},
@@ -65,12 +65,16 @@ FALLBACK = {
         "deblock": {"presets": ["ultralight", "light", "medium", "strong", "stronger", "verystrong"],
                     "tunes": ["small", "medium", "large"]},
         "colorspace": {"presets": ["bt2020", "bt709", "bt601-6-525", "bt601-6-625"]},
+        "bm3d": {"presets": ["medium", "strong"]},
+        "agate": {"presets": ["light", "moderate", "strong"]},
+        "acompressor": {"presets": ["light", "moderate", "strong", "nightmode"], "tunes": ["none", "voice", "music"]},
     },
 }
-CAPS_VERSION = 3                                # bump when _capabilities() returns new keys (invalidates the cache)
+CAPS_VERSION = 4                                # bump when _capabilities() returns new keys (invalidates the cache)
 WORKER_FILE = DATA_DIR / "handbrake-worker.json"   # capabilities of the HandBrakeCLI that encodes (written by encode.sh)
 PLATFORMS = {"darwin": "macOS", "linux": "Linux", "win32": "Windows"}
 # Encoders tied to a platform or hardware (by name prefix), shown next to them in the editor
+MIXDOWN_ALIASES = {"5_2_lfe": "7point1_sdds"}      # renamed in HandBrake 1.12, which still reads the old name
 PLATFORM_NOTES = [("vt_", "macOS only (VideoToolbox)"), ("ca_", "macOS only (Apple AAC)"),
                   ("mf_", "Windows only (Media Foundation)"), ("nvenc_", "needs an NVIDIA GPU"),
                   ("qsv_", "needs Intel Quick Sync"), ("vce_", "needs an AMD GPU"), ("vcn_", "needs an AMD GPU")]
@@ -480,8 +484,9 @@ def unsupported(preset, caps=None):
         supported = caps["audio_encoders"] + ["none"]
         if audio not in supported and AUDIO_ALIASES.get(audio) not in supported:
             problems.append(f"audio encoder {track.get('AudioEncoder')!r}")
-        if track.get("AudioMixdown") and track["AudioMixdown"] not in caps["mixdowns"] + ["none"]:
-            problems.append(f"mixdown {track['AudioMixdown']!r}")
+        mixdown = track.get("AudioMixdown")
+        if mixdown and mixdown not in caps["mixdowns"] + ["none"] and MIXDOWN_ALIASES.get(mixdown) not in caps["mixdowns"]:
+            problems.append(f"mixdown {mixdown!r}")
     return problems
 
 
@@ -545,6 +550,7 @@ LEGACY = {"PictureAutoCrop": "replaced by Crop", "x264Option": "replaced by Extr
 
 LABELS = {"off": "Off", "default": "Default", "custom": "Custom", "none": "None", "auto": "Automatic",
           "yadif": "Yadif", "decomb": "Decomb", "bwdif": "Bwdif", "nlmeans": "NLMeans", "hqdn3d": "HQDN3D",
+          "bm3d": "BM3D", "nightmode": "Night mode",
           "unsharp": "Unsharp", "lapsharp": "Lapsharp", "av_mkv": "MKV", "av_mp4": "MP4", "av_webm": "WebM",
           "vfr": "Variable (same as source)", "cfr": "Constant", "pfr": "Peak (limit to the frame rate)",
           "loose": "Loose", "swscale": "swscale (default)", "zscale": "zscale", "letterbox": "Letterbox",
@@ -652,9 +658,10 @@ def editor_schema(caps):
             F("PictureDeinterlaceCustom", "Deinterlace parameters", show={"PictureDeinterlacePreset": ["custom"]}, mono=True),
             ),
             *G("Denoise and smoothing",
-            F("PictureDenoiseFilter", "Denoise", "select", ["off", "nlmeans", "hqdn3d"]),
+            F("PictureDenoiseFilter", "Denoise", "select", ["off", "nlmeans", "hqdn3d"] + (["bm3d"] if "bm3d" in caps.get("filters", {}) else [])),
             F("PictureDenoisePreset", "Denoise preset", "select",
-              {"depends": "PictureDenoiseFilter", "map": {"nlmeans": f("nlmeans") + ["custom"], "hqdn3d": f("hqdn3d") + ["custom"]}},
+              {"depends": "PictureDenoiseFilter", "map": {"nlmeans": f("nlmeans") + ["custom"], "hqdn3d": f("hqdn3d") + ["custom"],
+                                                           "bm3d": ["default"] + f("bm3d") + ["custom"]}},
               show={"PictureDenoiseFilter": ["!off"]}),
             F("PictureDenoiseTune", "Denoise tune", "select", f("nlmeans", "tunes"), show={"PictureDenoiseFilter": ["nlmeans"]}),
             F("PictureDenoiseCustom", "Denoise parameters", show={"PictureDenoisePreset": ["custom"]}, mono=True),
@@ -663,7 +670,7 @@ def editor_schema(caps):
               show={"PictureChromaSmoothPreset": ["!off", "!custom"]}),
             F("PictureChromaSmoothCustom", "Chroma smooth parameters", show={"PictureChromaSmoothPreset": ["custom"]}, mono=True),
             ),
-            *G("Sharpen and deblock",
+            *G("Sharpen, deblock and deband",
             F("PictureSharpenFilter", "Sharpen", "select", ["off", "unsharp", "lapsharp"]),
             F("PictureSharpenPreset", "Sharpen preset", "select",
               {"depends": "PictureSharpenFilter", "map": {"unsharp": f("unsharp") + ["custom"], "lapsharp": f("lapsharp") + ["custom"]}},
@@ -675,6 +682,8 @@ def editor_schema(caps):
             F("PictureDeblockPreset", "Deblock", "select", ["off"] + f("deblock") + ["custom"]),
             F("PictureDeblockTune", "Deblock tune", "select", f("deblock", "tunes"), show={"PictureDeblockPreset": ["!off", "!custom"]}),
             F("PictureDeblockCustom", "Deblock parameters", show={"PictureDeblockPreset": ["custom"]}, mono=True),
+            F("PictureDebandPreset", "Deband", "select", ["off", "default", "custom"], "HandBrake 1.12 and later."),
+            F("PictureDebandCustom", "Deband parameters", show={"PictureDebandPreset": ["custom"]}, mono=True),
             ),
             *G("Color",
             F("PictureColorspacePreset", "Color space", "select", ["off"] + f("colorspace") + ["custom"]),
@@ -758,8 +767,69 @@ def editor_schema(caps):
     return [(tab, [f for part in parts for f in (part if isinstance(part, list) else [part])]) for tab, parts in tabs]
 
 
+# Audio filters (HandBrake 1.12 and later): a track's "AudioFilterList" is a list of
+# {"AudioFilterName", "AudioFilterPreset", "AudioFilterTune"?, "AudioFilterCustom"?}, applied in that
+# order; a filter that isn't listed is off. HandBrake's name -> label, in HandBrake's order.
+AUDIO_FILTERS = {"adeclick": "Declick", "adeclip": "Declip", "afftdn": "FFT denoise", "anlmdn": "NLMeans denoise",
+                 "agate": "Noise gate", "acompressor": "Compressor", "alimiter": "Limiter",
+                 "dialoguenhance": "Dialogue enhance", "crossfeed": "Headphone crossfeed",
+                 "stereowiden": "Stereo widening", "loudnorm": "Loudness normalization"}
+
+
+def audio_filter_schema(caps):
+    """Fields for a track's AudioFilterList: per filter _af-<name> (off or a preset), _af-<name>-tune
+    and _af-<name>-custom. audio_filter_values() and store_audio_filters() translate them."""
+    fields = []
+    for name, label in AUDIO_FILTERS.items():
+        key, tunes = f"_af-{name}", _filter(caps, name, "tunes")
+        fields.append(F(key, label, "select", ["off", "default"] + _filter(caps, name) + ["custom"]))
+        if tunes:
+            fields.append(F(f"{key}-tune", f"{label} tune", "select", tunes, show={key: ["!off", "!custom"]}))
+        fields.append(F(f"{key}-custom", f"{label} parameters", show={key: ["custom"]}, mono=True))
+    return fields
+
+
+def audio_filter_values(track):
+    """The values of audio_filter_schema()'s fields for a track."""
+    values = {}
+    for e in track.get("AudioFilterList") or []:
+        name = e.get("AudioFilterName") if isinstance(e, dict) else None
+        if name in AUDIO_FILTERS and f"_af-{name}" not in values:
+            values.update({f"_af-{name}": e.get("AudioFilterPreset") or "default", f"_af-{name}-tune": e.get("AudioFilterTune") or "none",
+                           f"_af-{name}-custom": e.get("AudioFilterCustom") or ""})
+    return values
+
+
+def store_audio_filters(track, form, prefix, caps):
+    """Put the form's audio filters into the track. Filters that didn't change keep their entry and
+    place, new ones go to the end, and entries the editor doesn't know stay."""
+    old, new = audio_filter_values(track), {}
+    for f in audio_filter_schema(caps):
+        before = old.get(f["key"], "" if f["key"].endswith("-custom") else "none" if f["key"].endswith("-tune") else "off")
+        new[f["key"]] = _parse(f, form, prefix + f["key"], before)
+    entries, seen = [], set()
+    listed = track.get("AudioFilterList") or []
+    names = [e.get("AudioFilterName") if isinstance(e, dict) else None for e in listed]
+    for name, entry in list(zip(names, listed)) + [(n, None) for n in AUDIO_FILTERS if n not in names]:
+        if name not in AUDIO_FILTERS or name in seen:
+            entries.append(entry)
+            continue
+        seen.add(name)
+        key = f"_af-{name}"
+        preset, tune, custom = new[key], new.get(f"{key}-tune", "none"), new[f"{key}-custom"]
+        if entry and all(new[k] == old[k] for k in (key, f"{key}-tune", f"{key}-custom") if k in new):
+            entries.append(entry)
+        elif preset != "off":
+            if preset == "custom" and not custom:
+                raise PresetError(f"{AUDIO_FILTERS[name]} parameters: enter the options, or choose another setting for {AUDIO_FILTERS[name]}.")
+            entries.append(dict({"AudioFilterName": name, "AudioFilterPreset": preset},
+                                **({"AudioFilterCustom": custom} if preset == "custom" else {"AudioFilterTune": tune} if tune != "none" else {})))
+    if entries != listed:
+        track["AudioFilterList"] = entries
+
+
 def audio_track_schema(caps):
-    """Fields of one audio track (AudioList entry)."""
+    """Fields of one audio track (AudioList entry), without its filters (audio_filter_schema())."""
     return [
         F("AudioEncoder", "Encoder", "select", caps["audio_encoders"]),
         F("AudioMixdown", "Mixdown", "select", caps["mixdowns"] + ["none"]),
@@ -782,7 +852,8 @@ def _options(options, value):
     items = list(options.items()) if isinstance(options, dict) else [(o, LABELS.get(o, o) if o != "" else "None") for o in options]
     items = [(str(v), str(l) + (f" · {platform_note(v)}" if platform_note(v) else "")) for v, l in items]
     if value is not None and str(value) not in {v for v, _ in items}:
-        note = (f"uses {AUDIO_ALIASES[value]} there" if value in AUDIO_ALIASES else "not available") + \
+        alias = AUDIO_ALIASES.get(value) or (MIXDOWN_ALIASES.get(value) if MIXDOWN_ALIASES.get(value) in options else None)
+        note = (f"uses {alias} there" if alias else "not available") + \
             " with the encoding HandBrakeCLI" + (f"; {platform_note(value)}" if platform_note(value) else "")
         items.insert(0, (str(value), f"{value} ({note})"))
     return items
@@ -827,8 +898,8 @@ def _mark(field, known):
 
 
 def editor(preset, caps):
-    """The preset editor: [(tab, [(section, [field with value])])], audio track fields, the
-    tracks. Fields whose setting the encoding HandBrakeCLI doesn't know get "unsupported"."""
+    """The preset editor: [(tab, [(section, [field with value])])], the audio tracks and an empty one, each
+    {"fields", "filters", "active" (labels of the filters in use)}. Fields whose setting the encoding HandBrakeCLI doesn't know get "unsupported"."""
     angle, flip = _rotate(preset)
     values = dict(preset, _rotate_angle=angle, _rotate_flip=flip)
     known, track_known = set(caps.get("preset_keys") or []), set(caps.get("track_keys") or [])
@@ -845,12 +916,21 @@ def editor(preset, caps):
     if more:
         tabs.append(("More", [("", more)]))
     track_fields = audio_track_schema(caps)
-    tracks = [[_mark(_resolve(f, t.get(f["key"])), track_known) for f in track_fields] for t in (preset.get("AudioList") or [])]
+    filter_fields = audio_filter_schema(caps)
+
+    def track(t):
+        values = audio_filter_values(t)
+        filters = [_resolve(f, values.get(f["key"], "none" if f["key"].endswith("-tune") else "" if f["key"].endswith("-custom") else "off"))
+                   for f in filter_fields]
+        return {"fields": [_mark(_resolve(f, t.get(f["key"])), track_known) for f in track_fields], "filters": filters,
+                "active": [f["label"] for f in filters if f["key"].count("-") == 1 and f["value"] != "off"],
+                "filters_unknown": bool(track_known) and "AudioFilterList" not in track_known}
+
+    tracks = [track(t) for t in preset.get("AudioList") or []]
     new = dict(DEFAULT_TRACK)                   # macOS has Apple's AAC encoder instead of av_aac
     encoders = caps["audio_encoders"]
     new["AudioEncoder"] = next((e for e in (new["AudioEncoder"], "ca_aac") if e in encoders), new["AudioEncoder"])
-    template = [_mark(_resolve(f, new.get(f["key"])), track_known) for f in track_fields]
-    return tabs, tracks, template
+    return tabs, tracks, track(new)
 
 
 def compatibility(preset, caps, remote, preset_format=None):
@@ -866,6 +946,9 @@ def compatibility(preset, caps, remote, preset_format=None):
         notes.append(f"This preset comes from a newer HandBrake (preset format {preset_format}); the encoding "
                      f"HandBrakeCLI reads format {fmt} and ignores settings it doesn't know (marked below).")
     ignored = sorted(k for k in preset if known and k not in known and k not in INTERNAL)
+    track_known = set(caps.get("track_keys") or [])
+    if track_known and "AudioFilterList" not in track_known and any(t.get("AudioFilterList") for t in preset.get("AudioList") or []):
+        ignored.append("the audio filters (they need HandBrake 1.12)")
     if ignored:
         notes.append("Ignored when encoding (unknown to the encoding HandBrakeCLI): " + ", ".join(ignored) + ".")
     for problem in unsupported(preset, caps):
@@ -888,12 +971,12 @@ def audit(caps):
     lines = [f"HandBrakeCLI {caps.get('handbrake') or '?'} on {caps.get('platform') or '?'}, preset format {fmt}"]
     known, track_known = set(caps.get("preset_keys") or []), set(caps.get("track_keys") or [])
     schema = {f["key"] for _, fields in editor_schema(caps) for f in fields if not f["key"].startswith("_")}
-    track_schema = {f["key"] for f in audio_track_schema(caps)}
+    track_schema = {f["key"] for f in audio_track_schema(caps)} | {"AudioFilterList"}
     missing = compatibility({}, caps, False)["missing"] + sorted(track_known - track_schema)
     lines.append("Settings without an editor field: " + (", ".join(missing) or "none"))
     unknown = sorted((schema - known) | (track_schema - track_known)) if known else []
     untipped = sorted(f["key"] for _, fields in editor_schema(caps) for f in fields if f["key"] not in preset_tips.FIELD_TIPS)
-    untipped += sorted(f["key"] for f in audio_track_schema(caps) if f["key"] not in preset_tips.FIELD_TIPS)
+    untipped += sorted(f["key"] for f in audio_track_schema(caps) + audio_filter_schema(caps) if f["key"] not in preset_tips.FIELD_TIPS)
     lines.append("Editor fields without a description (preset_tips.py): " + (", ".join(untipped) or "none"))
     lines.append("Editor fields this HandBrakeCLI doesn't know (marked as ignored): " + (", ".join(unknown) or "none"))
     for item in all_presets():
@@ -990,6 +1073,7 @@ def apply_form(preset, form, caps=None):
         track = dict(old_tracks[orig]) if 0 <= orig < len(old_tracks) else dict(DEFAULT_TRACK)
         for f in audio_track_schema(caps):
             _store(track, f["key"], _parse(f, form, f"a{i}-{f['key']}", track.get(f["key"])), DEFAULT_TRACK.get(f["key"]))
+        store_audio_filters(track, form, f"a{i}-", caps)
         tracks.append(track)
     if indices or form.get("audio-tracks") == "0":
         p["AudioList"] = tracks

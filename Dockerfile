@@ -10,8 +10,8 @@
 
 # ── Stage 1: build HandBrakeCLI (cached until its version changes) ──────────────
 FROM debian:trixie-slim AS handbrake
-ARG HANDBRAKE_VERSION=1.11.2
-ARG HANDBRAKE_SHA256=12b046350f2422dc28783ff94229aff4ba5fe5e683431e057355d36163b2593a
+ARG HANDBRAKE_VERSION=1.12.0
+ARG HANDBRAKE_SHA256=333af0e30046b5e1e1d5cdd81973f1fdb2a76a2265a85590d5cc74126369bd21
 # Build dependencies from HandBrake's guide for Debian 13
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl bzip2 python3 \

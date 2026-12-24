@@ -48,12 +48,20 @@
   </div>
 {% endmacro %}
 
-{% macro track(fields, n, orig) %}
+{% macro track(t, n, orig) %}
   <fieldset class="track" data-track>
     <legend>Track <span data-track-no>{{ n + 1 if n is number else '' }}</span></legend>
     <button type="button" class="icon-btn icon-lg danger-icon track-remove" data-track-remove aria-label="Remove this track" data-tip="Remove this audio track">{{ icon('trash') }}</button>
     <input type="hidden" name="a{{ n }}-_orig" value="{{ orig }}" data-track-orig>
-    <div class="grid-3">{% for f in fields %}{{ field(f, 'a' ~ n ~ '-' ~ f.key) }}{% endfor %}</div>
+    <div class="grid-3">{% for f in t.fields %}{{ field(f, 'a' ~ n ~ '-' ~ f.key) }}{% endfor %}</div>
+    {#- Only with an encoding HandBrakeCLI that has audio filters (1.12), or if the preset uses some #}
+    {% if t.active or not t.filters_unknown %}
+    <details class="track-filters" {% if t.active %}open{% endif %}>
+      <summary>{{ icon('chevron') }}<strong>Audio filters</strong> <span class="muted">{{ t.active|join(', ') if t.active else 'none' }}</span>{% if t.filters_unknown %} <span class="badge badge-warn" data-tip="The encoding HandBrakeCLI doesn't know audio filters (it needs version 1.12) and ignores them">ignored by the worker</span>{% endif %}</summary>
+      <p class="hint">They change the sound itself, so tracks that are copied (passthru) stay as they are.</p>
+      <div class="grid-3">{% for f in t.filters %}{{ field(f, 'a' ~ n ~ '-' ~ f.key) }}{% endfor %}</div>
+    </details>
+    {% endif %}
   </fieldset>
 {% endmacro %}
 

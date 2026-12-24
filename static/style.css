@@ -1148,6 +1148,12 @@ textarea.small-json { width: 100%; min-height: 4rem; background: var(--surface-2
 .quick-sizes .sort-chip { min-height: 1.6rem; font-size: .76rem; padding: 0 .55rem; cursor: pointer; }
 .track { position: relative; border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1.1rem .2rem; margin: 0 0 .9rem; background: var(--surface-2); }
 .track legend { font-weight: 650; }
+.track-filters { margin: 0 0 .9rem; padding-top: .7rem; border-top: 1px solid var(--border); }
+.track-filters > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; min-height: 2rem; cursor: pointer; list-style: none; }
+.track-filters > summary::-webkit-details-marker { display: none; }
+.track-filters > summary > .i { transition: transform var(--dur-fold) var(--ease-fold); transform: rotate(-90deg); }
+.track-filters[open] > summary > .i { transform: none; }
+@media (max-width: 720px), (pointer: coarse) { .track-filters > summary { min-height: var(--tap); } }
 .track-remove { position: absolute; top: -.2rem; right: .6rem; background: var(--surface); }
 /* Unsaved changes (templates/_save_bar.html, static/savebar.js): below a settings page, sticking to the window's lower
    edge while there are changes; the preset editor's is always at the edge. Phones: a floating bar (.float-bar) */
