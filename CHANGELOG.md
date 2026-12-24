@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.15.0] - 2026-12-24
+
 ### Added
 - When Handlebreaks was updated while a page was open, that page says so and offers to reload it.
 
