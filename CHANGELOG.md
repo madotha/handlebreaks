@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.14.0] - 2026-12-24
+
 The web UI has a new design on every page. Nothing has to be done by hand when updating. Reload pages that are still open from the version before.
 
 ### Added
