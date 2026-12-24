@@ -1599,7 +1599,8 @@ html.panel-gutter { scrollbar-gutter: stable; }
 .rp-mid { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; }
 .rp-icon { display: inline-flex; color: var(--info); }
 .rp-icon .i { display: block; width: 1.15rem; height: 1.15rem; }
-.rp-busy .i { animation: spin 1.4s linear infinite; }
+/* only while the bar is open: folded away it would still make the browser draw all the time */
+.rp-fold.open .rp-busy { display: inline-flex; will-change: transform; animation: spin 1.4s linear infinite; }
 .rp:not(.is-finished) :is(.rp-ok, .rp-bad), .rp.is-finished .rp-busy, .rp.has-failed .rp-ok, .rp:not(.has-failed) .rp-bad { display: none; }
 .rp.is-finished .rp-icon { color: var(--ok); }
 .rp.is-finished.has-failed .rp-icon { color: var(--err); }
