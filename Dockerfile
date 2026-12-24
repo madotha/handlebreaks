@@ -12,10 +12,10 @@
 FROM debian:trixie-slim AS handbrake
 ARG HANDBRAKE_VERSION=1.12.0
 ARG HANDBRAKE_SHA256=333af0e30046b5e1e1d5cdd81973f1fdb2a76a2265a85590d5cc74126369bd21
-# Build dependencies from HandBrake's guide for Debian 13
+# Build dependencies from HandBrake's guide for Debian 13; clang compiles FFmpeg's CUDA filters (since 1.12)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl bzip2 python3 \
-      autoconf automake build-essential cmake git libass-dev libbz2-dev libfontconfig-dev libfreetype-dev \
+      autoconf automake build-essential clang cmake git libass-dev libbz2-dev libfontconfig-dev libfreetype-dev \
       libfribidi-dev libharfbuzz-dev libjansson-dev liblzma-dev libmp3lame-dev libogg-dev libopus-dev \
       libsamplerate0-dev libspeex-dev libssl-dev libtheora-dev libtool libtool-bin libturbojpeg0-dev libvorbis-dev \
       libvpx-dev libx264-dev libxml2-dev m4 make meson nasm ninja-build patch pkg-config zlib1g-dev

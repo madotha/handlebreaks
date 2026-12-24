@@ -50,7 +50,7 @@ The web UI has a new design on every page. Nothing has to be done by hand when u
 - Settings → Replace was wider than a phone's screen.
 
 ### Security
-- Signing out at the very moment a page updated in the background could leave the browser signed in. Background updates no longer touch the sign-in. An open tab alone therefore no longer extends **Stay signed in**; using the pages still does.
+- Signing out at the very moment a page updated in the background could leave the browser signed in. Background updates no longer touch the sign-in. An open tab alone therefore no longer extends the 30 days of **Keep me signed in**; using the pages still does.
 
 ## [4.13.1] - 2026-12-18
 
