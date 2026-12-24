@@ -1026,12 +1026,13 @@ def requeue(keys):
 
 
 def encoded_stems(enc_dir):
-    """File names (without extension) of the finished files in the output folder."""
+    """File names (without extension) of the finished files in the output folder. Hidden files and
+    folders are never touched: macOS keeps "._" files next to an encode on a NAS that a
+    container may not even look at (PermissionError)."""
     stems = set()
-    if enc_dir and enc_dir.exists():
-        for f in enc_dir.rglob("*"):
-            if f.is_file() and not any(p.startswith(".") for p in f.relative_to(enc_dir).parts):
-                stems.add(f.stem.lower())
+    for _, dirs, names in os.walk(enc_dir) if enc_dir else ():
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d != "@eaDir"]      # (Synology's index data)
+        stems.update(Path(n).stem.lower() for n in names if not n.startswith("."))
     return stems
 
 
@@ -1046,7 +1047,7 @@ def encoded_files(enc_dir):
     files = {}
     if enc_dir and enc_dir.exists():
         for f in enc_dir.iterdir():
-            if f.is_file() and not f.name.startswith(".") and f.suffix.lower() in VIDEO_EXTS:
+            if not f.name.startswith(".") and f.suffix.lower() in VIDEO_EXTS and f.is_file():
                 files[f.stem.lower()] = f.name
     return files
 

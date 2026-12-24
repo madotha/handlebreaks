@@ -35,6 +35,7 @@ The web UI has a new design on every page. Nothing has to be done by hand when u
 - **API**: `POST /replace` makes the same checks as the panel, except whether ffprobe can read the encode. It refuses (422, with the reason per item) when the original is gone, has changed or can't be reached, when a file with the new name is in the folder, or when the encode was made from another file with the same name. If a replace can't be saved, none of the request is started.
 
 ### Fixed
+- With the web UI in Docker Desktop, a scan during an encode could fail with "Operation not permitted" for a hidden `._` file in the output folder.
 - With the web UI in Docker Desktop and the encoding on the Mac, the running encode could stay at 0 % and "Starting" for its whole duration. Seen with Docker Desktop 4.103.
 - Deleting an encode no longer removes one that is just replacing another file of the same name, or one that was encoded again after the list was shown.
 - Files: queueing, replacing or renaming more than about 1,000 ticked files at once failed.
