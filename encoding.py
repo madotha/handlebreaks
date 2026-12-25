@@ -69,7 +69,7 @@ Examples
     python3 encoding.py version
 """
 
-__version__ = "4.15.0"
+__version__ = "4.15.1"
 
 import ctypes
 import fcntl
