@@ -699,8 +699,10 @@ html:has(.files-bar:not([hidden])) .toasts.expanded { max-height: calc(100vh - v
   .fr-share .opt-bar { width: 3rem; }
   .fr-pct { min-width: 2.2rem; font-weight: 400; color: var(--muted); }
   .fr-row > .fr-matches { grid-area: 2 / 2; margin: 0; }
+  .fr-row > .dir-counts:has(~ .fr-matches) { grid-row: 3; }      /* while filtering: a line of its own */
   .fr-row.offline > .dir-size, .fr-row > .icon-btn, .fr-row > .opt-count { display: none; }
   .fr-go { grid-area: 1 / 5 / 3 / 6; }
+  .fr-row:has(> .dir-counts ~ .fr-matches) > :is(input, .fr-go) { grid-row-end: 4; }
   .files-level { padding: 0; }
   .fr-more, .fv-note { padding-inline: 0; }
   .fv-empty { padding: 2.5rem 0; }

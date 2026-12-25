@@ -7,6 +7,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+- Files on phones: with a filter, a folder's number of matches and its status counts (such as "40 offered") were printed on top of each other. The counts now have a line of their own.
+
 ## [4.15.0] - 2026-12-24
 
 ### Added
