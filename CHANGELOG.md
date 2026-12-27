@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [4.15.2] - 2026-12-27
+
 ### Changed
 - Installed app, pulling down to refresh: it takes a slightly longer pull (110 px instead of 80), and the arrow turns long enough to be seen.
 
