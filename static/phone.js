@@ -50,35 +50,59 @@
   // Pull to refresh in the installed app
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (!standalone) return;
-  const PULL = 80;                              // px to pull before releasing refreshes
+  // Android's app refreshes by itself when pulled: only ours should. Not on iOS (the only one with
+  // navigator.standalone), where the page keeps giving way as everywhere else.
+  if (!("standalone" in navigator)) root.style.overscrollBehaviorY = "contain";
+  const PULL = 110;                             // px to pull before letting go refreshes
+  const SLOP = 10;                              // px until it is clear which way the finger goes
+  const MIN_BUSY = 600;                         // ms the arrow turns at least, so a quick refresh is seen
   const ind = document.createElement("div");
   ind.className = "ptr";
   ind.setAttribute("aria-hidden", "true");
   ind.innerHTML = '<svg class="i"><use href="#i-refresh"/></svg>';
   document.body.append(ind);
-  let start = null, pull = 0, busy = false;
-  const show = (px) => { ind.style.setProperty("--pull", px); ind.classList.toggle("ready", px >= PULL); };
-  const blocked = () => busy || document.querySelector("dialog[open]");
+  let start = null, pulling = false, share = 0, busy = false;
+  const show = (part) => {                      // part of the way: from 1 on letting go refreshes
+    ind.style.setProperty("--pull", Math.min(part, 1.4) * 80);
+    ind.classList.toggle("ready", part >= 1);
+  };
+  const open = (sel) => { try { return document.querySelector(sel); } catch (e) { return null; } };   // unknown selector
+  const blocked = () => busy || open("dialog[open]") || open(":popover-open");
+  // A list that is scrolled down or a handle to drag takes the finger itself
+  const taken = (el) => {
+    for (; el && el !== document.body && el !== root; el = el.parentElement)
+      if (el.scrollTop > 0 || getComputedStyle(el).touchAction === "none") return true;
+    return false;
+  };
+  const end = () => { if (pulling) show(0); start = null; pulling = false; share = 0; };
   addEventListener("touchstart", (e) => {
-    start = scrollY <= 0 && e.touches.length === 1 && !blocked() ? e.touches[0].clientY : null;
-    pull = 0;
+    end();                                      // also a second finger: no pull any more
+    if (e.touches.length !== 1 || scrollY > 0 || blocked() || taken(e.target)) return;
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   }, { passive: true });
   addEventListener("touchmove", (e) => {
-    if (start === null) return;
-    if (scrollY > 0) { start = null; return show(0); }
-    pull = Math.max(0, e.touches[0].clientY - start);
-    show(Math.min(pull, PULL * 1.4));
+    if (!start) return;
+    if (scrollY > 0) return end();
+    const across = Math.abs(e.touches[0].clientX - start.x), way = e.touches[0].clientY - start.y;
+    if (!pulling) {
+      if (Math.max(across, Math.abs(way)) < SLOP) return;
+      if (way <= across) return end();          // sideways or up
+      pulling = true;
+    }
+    share = Math.max(0, (way - SLOP) / (PULL - SLOP));
+    show(share);
   }, { passive: true });
+  addEventListener("touchcancel", end);         // the system took the finger away (a call, a gesture)
   addEventListener("touchend", async () => {
-    if (start === null) return;
+    if (!pulling || share < 1) return end();
     start = null;
-    if (pull < PULL) return show(0);
+    pulling = false;
     busy = true;
     ind.classList.add("busy");
-    show(PULL);
+    show(1);
     try {
-      if (window.pullRefresh) await window.pullRefresh();
-      else { location.reload(); return; }
+      if (!window.pullRefresh) { location.reload(); return; }
+      await Promise.all([window.pullRefresh(), new Promise((done) => setTimeout(done, MIN_BUSY))]);
     } catch (e) { /* the page shows its own errors */ }
     busy = false;
     ind.classList.remove("busy");

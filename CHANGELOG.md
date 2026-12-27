@@ -7,6 +7,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+- Installed app, pulling down to refresh: it takes a slightly longer pull (110 px instead of 80), and the arrow turns long enough to be seen.
+
+### Fixed
+- Installed app: swiping sideways, using a second finger, or pulling inside a list that is scrolled down no longer refreshes the page by accident. The arrow no longer stays on the screen when the phone interrupts the pull, and on Android the system's own refresh no longer runs as well.
+
 ## [4.15.1] - 2026-12-25
 
 ### Fixed
